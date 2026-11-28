@@ -287,7 +287,7 @@ export function DiscoverReleasesModal({
             onClick={() => setRadarOpen(true)}
             aria-label="Ajouter au Radar"
             title="Ajouter au Radar"
-            className="shrink-0 mt-0.5 flex h-6 w-6 cursor-pointer items-center justify-center rounded-md bg-zinc-200 dark:bg-zinc-800"
+            className="shrink-0 mt-0.5 flex h-6 w-6 cursor-pointer items-center justify-center rounded-md bg-zinc-200 dark:bg-zinc-800 hover:bg-zinc-300 dark:hover:bg-zinc-700 transition-colors"
           >
             <Radar className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" />
           </button>
