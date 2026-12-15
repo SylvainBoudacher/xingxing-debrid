@@ -35,6 +35,7 @@ import { toast } from "sonner";
 import { LazyStore } from "@tauri-apps/plugin-store";
 import { getApiKey } from "@/lib/apiKeys";
 import { DevConfirmDialog, type DevAction } from "@/components/DevConfirmDialog";
+import { getCachedLibrary } from "@/lib/library";
 import { notifyRadarTest } from "@/lib/radar/devNotification";
 import { unseenAlertCount } from "@/lib/radar/radarStore";
 import { useRadar } from "@/lib/radar/useRadar";
@@ -81,7 +82,7 @@ export function AppMenu({
   onShowMangaWelcome,
 }: AppMenuProps) {
   const isMain = currentPage === "main";
-  const radarAlerts = unseenAlertCount(useRadar());
+  const radarAlerts = unseenAlertCount(useRadar(), getCachedLibrary() ?? []);
   // La page Découverte est inutilisable sans clé TMDB : petit indicateur sur
   // l'entrée du menu pour prévenir avant de naviguer.
   const [tmdbKeyMissing, setTmdbKeyMissing] = useState(false);

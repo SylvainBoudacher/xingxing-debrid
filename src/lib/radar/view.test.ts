@@ -9,6 +9,7 @@ import {
   radarToastContent,
   splitBlocks,
   statusCounts,
+  withoutOwned,
   type RadarFilters,
 } from "./view";
 
@@ -54,9 +55,10 @@ describe("splitBlocks", () => {
   const list = [finished, partial, released2, released1, waiting];
   const ids = (items: { entry: RadarEntry }[]) => items.map((i) => i.entry.id);
 
-  test("sorti, mi-alerte puis terminé, et toute saison incomplète reste ciblée", () => {
+  test("sorti puis mi-alerte, terminé à part, et toute saison incomplète reste ciblée", () => {
     const blocks = splitBlocks(list, "all");
-    expect(ids(blocks.released)).toEqual(["Écluse", "Zeta", "Beta", "Alpha"]);
+    expect(ids(blocks.released)).toEqual(["Écluse", "Zeta", "Beta"]);
+    expect(ids(blocks.finished)).toEqual(["Alpha"]);
     expect(ids(blocks.waiting)).toEqual(["Beta", "Écluse", "Omega", "Zeta"]);
     expect(blocks.waiting.every((i) => i.status === "waiting")).toBe(true);
   });
@@ -65,6 +67,29 @@ describe("splitBlocks", () => {
     expect(blocks.released).toEqual([]);
     expect(blocks.waiting).toHaveLength(4);
     expect(splitBlocks(list, "released").waiting).toEqual([]);
+  });
+});
+
+describe("withoutOwned", () => {
+  const complete = movieEntry({ known: { movie: [...vf] }, alerts: [alert("full", "movie")] });
+
+  test("un épisode en bibliothèque n'est plus annoncé, les autres le restent", () => {
+    const entry = tvEntry({ alerts: [alert("full", "e5"), alert("full", "e6")] });
+    expect(withoutOwned(entry, new Set(["e5"])).alerts).toEqual([alert("full", "e6")]);
+    expect(entryStatuses(withoutOwned(entry, new Set(["e5", "e6"])))).toEqual(["waiting"]);
+  });
+  test("dernier épisode récupéré d'une saison complète : terminée", () => {
+    const entry = tvEntry({ episodes: [1], known: { e1: [...vf] }, alerts: [alert("full", "e1")] });
+    expect(entryStatuses(withoutOwned(entry, new Set(["e1"])))).toEqual(["finished"]);
+  });
+  test("film récupéré : terminé, ou ciblé si la version attendue manque encore", () => {
+    const owned = new Set(["movie"]);
+    expect(entryStatuses(withoutOwned(complete, owned))).toEqual(["finished"]);
+    const alternative = movieEntry({ alerts: [alert("partial", "movie")] });
+    expect(entryStatuses(withoutOwned(alternative, owned))).toEqual(["waiting"]);
+  });
+  test("film absent de la bibliothèque : toujours disponible", () => {
+    expect(entryStatuses(withoutOwned(complete, new Set()))).toEqual(["released"]);
   });
 });
 

@@ -7,8 +7,11 @@ import {
   endBulkDownload,
   getDownloadBatchSize,
   isBulkCancelled,
+  recordDownloadFailure,
   startDownload,
+  type UnlockedLink,
 } from "@/lib/downloads";
+import { libraryFileName } from "@/lib/downloadMeta";
 import { toast } from "sonner";
 import { toastNetworkError } from "@/lib/networkError";
 import { openInVlc, toastVlcOrNetworkError } from "@/lib/player";
@@ -47,7 +50,11 @@ export function useDebridActions(getKey: () => string) {
   const unlockAll = useCallback(async (links: string[]): Promise<string[]> => {
     const urls: string[] = [];
     for (const link of links) {
-      urls.push(await invoke<string>("unlock_link", { link, alldebridKey: getKeyRef.current() }));
+      const { link: url } = await invoke<UnlockedLink>("unlock_link", {
+        link,
+        alldebridKey: getKeyRef.current(),
+      });
+      urls.push(url);
     }
     return urls;
   }, []);
@@ -55,7 +62,7 @@ export function useDebridActions(getKey: () => string) {
   const copyLink = useCallback(async function copyLink(link: string) {
     setCopiedLink(link);
     try {
-      const url = await invoke<string>("unlock_link", {
+      const { link: url } = await invoke<UnlockedLink>("unlock_link", {
         link,
         alldebridKey: getKeyRef.current(),
       });
@@ -71,7 +78,7 @@ export function useDebridActions(getKey: () => string) {
   const openVlc = useCallback(async function openVlc(link: string) {
     setVlcLink(link);
     try {
-      const url = await invoke<string>("unlock_link", {
+      const { link: url } = await invoke<UnlockedLink>("unlock_link", {
         link,
         alldebridKey: getKeyRef.current(),
       });
@@ -87,11 +94,11 @@ export function useDebridActions(getKey: () => string) {
   const downloadFile = useCallback(async function downloadFile(link: string) {
     setDownloadingLink(link);
     try {
-      const url = await invoke<string>("unlock_link", {
+      const unlocked = await invoke<UnlockedLink>("unlock_link", {
         link,
         alldebridKey: getKeyRef.current(),
       });
-      await startDownload(url);
+      await startDownload(unlocked);
     } catch (err) {
       toastNetworkError(err, () => downloadFile(link));
     } finally {
@@ -119,12 +126,13 @@ export function useDebridActions(getKey: () => string) {
         const link = links[next++];
         bulkTaskStart();
         try {
-          const url = await invoke<string>("unlock_link", {
+          const unlocked = await invoke<UnlockedLink>("unlock_link", {
             link,
             alldebridKey: getKeyRef.current(),
           });
-          await startDownload(url);
+          await startDownload(unlocked);
         } catch (err) {
+          recordDownloadFailure(libraryFileName(link) ?? "Fichier inconnu", err);
           if (firstError === null) firstError = err;
         } finally {
           bulkTaskEnd();

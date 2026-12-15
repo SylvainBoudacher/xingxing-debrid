@@ -1,5 +1,7 @@
 import { LazyStore } from "@tauri-apps/plugin-store";
+import type { LibraryEntry } from "@/lib/library";
 import { mergeUpdates, type EntryUpdate } from "./merge";
+import { ownedContents } from "./ownership";
 import type { RadarEntry, RadarExpectation, RadarLayout } from "./types";
 
 export interface RadarState {
@@ -128,6 +130,11 @@ export function applyCheckResult(
   });
 }
 
-export function unseenAlertCount(radar: RadarState): number {
-  return radar.entries.filter((e) => e.alerts.some((a) => !a.seen)).length;
+export function unseenAlertCount(radar: RadarState, library: LibraryEntry[]): number {
+  return radar.entries.filter((e) => {
+    const unseen = e.alerts.filter((a) => !a.seen);
+    if (unseen.length === 0) return false;
+    const { certain } = ownedContents(e, library);
+    return unseen.some((a) => !certain.has(a.content));
+  }).length;
 }

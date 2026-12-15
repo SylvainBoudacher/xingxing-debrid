@@ -18,6 +18,15 @@ export function findLibraryEntry(filename: string): LibraryEntry | undefined {
   );
 }
 
+// Nom de base du fichier de bibliothèque qui porte ce lien AllDebrid.
+export function libraryFileName(link: string): string | undefined {
+  return getCachedLibrary()
+    ?.flatMap((e) => e.files)
+    .find((f) => f.link === link)
+    ?.name.split("/")
+    .pop();
+}
+
 // Retrouve l'entrée de bibliothèque qui contient le fichier pour afficher sa
 // jaquette et son titre ; à défaut, le titre est tiré du nom de fichier.
 export function resolveDownloadMeta(filename: string): DownloadMeta {

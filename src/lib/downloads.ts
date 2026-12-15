@@ -4,6 +4,7 @@ import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { LazyStore } from "@tauri-apps/plugin-store";
 import { toast } from "sonner";
 import { openSettingsPanel } from "@/lib/settingsNavigation";
+import { DOWNLOAD_ERROR_TITLES, toDownloadError, type DownloadError } from "@/lib/downloadError";
 import { networkErrorMessage } from "@/lib/networkError";
 import { findLibraryEntry, resolveDownloadMeta, type DownloadMeta } from "@/lib/downloadMeta";
 import { seriesSubdir } from "@/lib/seriesDownloadPath";
@@ -16,6 +17,8 @@ export interface DownloadItem {
   downloaded: number;
   total: number;
   status: DownloadStatus;
+  /** Cause de l'échec, quand `status` vaut "error". */
+  error?: DownloadError;
   /** Vitesse instantanée lissée, en octets/seconde (téléchargement en cours). */
   speed?: number;
   /** Chemin local du fichier, disponible une fois le téléchargement terminé. */
@@ -27,14 +30,17 @@ export interface DownloadItem {
   meta: DownloadMeta;
 }
 
+/** Réponse de la commande Rust unlock_link. */
+export interface UnlockedLink {
+  link: string;
+  filename: string;
+}
+
 interface ProgressEvent {
   id: string;
   downloaded: number;
   total: number;
 }
-
-// Prefixe des erreurs de dossier renvoyees par la commande Rust download_to_dir.
-const DIR_ERR = "dir:";
 
 const store = new LazyStore("settings.json", { defaults: {}, autoSave: false });
 
@@ -169,18 +175,44 @@ function ensureProgressListener() {
   });
 }
 
-function basename(url: string): string {
-  try {
-    const path = url.split("?")[0];
-    const last = path.slice(path.lastIndexOf("/") + 1);
-    return last ? decodeURIComponent(last) : "Téléchargement";
-  } catch {
-    return "Téléchargement";
+function toastDownloadError(filename: string, error: DownloadError) {
+  const title = DOWNLOAD_ERROR_TITLES[error.kind];
+  if (error.kind === "destination") {
+    // Un seul toast pour tout un lot : même id, même cause.
+    toast.error(title, {
+      id: "download-dir-error",
+      description: error.message,
+      duration: 10000,
+      action: {
+        label: "Changer le dossier",
+        onClick: () => openSettingsPanel("downloads"),
+      },
+    });
+    return;
   }
+  toast.error(`${title} : ${filename}`, { description: error.message });
 }
 
 /**
- * Lance le téléchargement d'une URL débridée vers le dossier configuré (ou le
+ * Ajoute à la liste un fichier dont le téléchargement n'a pas pu démarrer (lien
+ * non débridé) : dans un lot, chaque échec reste ainsi visible avec sa cause.
+ */
+export function recordDownloadFailure(filename: string, err: unknown): void {
+  const id = crypto.randomUUID();
+  items.set(id, {
+    id,
+    filename,
+    meta: resolveDownloadMeta(filename),
+    downloaded: 0,
+    total: 0,
+    status: "error",
+    error: toDownloadError(err),
+  });
+  emit();
+}
+
+/**
+ * Lance le téléchargement d'un lien débridé vers le dossier configuré (ou le
  * dossier Téléchargements de l'OS si aucun n'est défini). La promesse se résout
  * une fois le fichier écrit, ce qui permet d'enchaîner avec une limite de
  * concurrence côté appelant. La progression est suivie via l'overlay.
@@ -192,7 +224,7 @@ function basename(url: string): string {
  * telechargement).
  */
 export async function startDownload(
-  url: string,
+  { link: url, filename }: UnlockedLink,
   subdir?: string,
   dir?: string,
   onOpen?: () => void,
@@ -201,7 +233,6 @@ export async function startDownload(
   const id = crypto.randomUUID();
   const baseDir = dir ?? (await store.get<string>("download_dir")) ?? "";
 
-  const filename = basename(url);
   const target =
     subdir ??
     ((await getSeriesFoldersEnabled())
@@ -219,7 +250,13 @@ export async function startDownload(
   emit();
 
   try {
-    const path = await invoke<string>("download_to_dir", { id, url, dir: baseDir, subdir: target });
+    const path = await invoke<string>("download_to_dir", {
+      id,
+      url,
+      filename,
+      dir: baseDir,
+      subdir: target,
+    });
     const openable = await invoke<boolean>("can_open_file", { path });
     timing.delete(id);
     const item = items.get(id);
@@ -237,28 +274,16 @@ export async function startDownload(
     const item = items.get(id);
     if (!item) return null;
     item.speed = undefined;
-    const message = networkErrorMessage(err);
-    if (message === "cancelled") {
+    const error = toDownloadError(err);
+    if (error.kind === "cancelled") {
       item.status = "cancelled";
     } else {
       item.status = "error";
-      if (message.startsWith(DIR_ERR)) {
-        // Destination inaccessible (disque debranche, droits) : le probleme est
-        // le meme pour tous les fichiers, on stoppe le lot et on n'alerte
-        // qu'une fois.
-        bulkCancelled = true;
-        toast.error("Dossier de téléchargement inaccessible", {
-          id: "download-dir-error",
-          description: message.slice(DIR_ERR.length),
-          duration: 10000,
-          action: {
-            label: "Changer le dossier",
-            onClick: () => openSettingsPanel("downloads"),
-          },
-        });
-      } else {
-        toast.error(`Téléchargement échoué : ${item.filename}`, { description: message });
-      }
+      item.error = error;
+      // Destination inutilisable (disque débranché ou plein, droits) : le
+      // problème est le même pour tous les fichiers, on arrête le lot.
+      if (error.kind === "destination") bulkCancelled = true;
+      toastDownloadError(item.filename, error);
     }
     emit();
     return null;

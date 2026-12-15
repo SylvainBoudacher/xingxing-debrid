@@ -6,6 +6,7 @@ import {
   revealDownload,
   type DownloadItem,
 } from "@/lib/downloads";
+import { DOWNLOAD_ERROR_TITLES } from "@/lib/downloadError";
 import { formatBytes } from "@/lib/formatBytes";
 import { Check, CircleAlert, Film, FolderOpen, Play, X } from "lucide-react";
 import { motion } from "motion/react";
@@ -23,7 +24,7 @@ function statusLine(item: DownloadItem) {
     case "error":
       return {
         icon: <CircleAlert className="h-3 w-3 text-red-500" />,
-        label: "Échec du téléchargement",
+        label: DOWNLOAD_ERROR_TITLES[item.error?.kind ?? "unknown"],
       };
     case "cancelled":
       return { icon: <X className="h-3 w-3" />, label: "Téléchargement annulé" };
@@ -111,6 +112,17 @@ export function DownloadCard({ item }: { item: DownloadItem }) {
                 {item.speed ? ` · ${formatBytes(item.speed)}/s` : ""}
               </p>
             </>
+          )}
+          {item.error && (
+            <div className="mt-1.5 text-[11px] leading-snug">
+              <p className="text-foreground/80 select-text break-words">{item.error.message}</p>
+              {item.downloaded > 0 && (
+                <p className="text-muted-foreground mt-1 tabular-nums">
+                  Interrompu à {formatBytes(item.downloaded)}
+                  {item.total ? ` sur ${formatBytes(item.total)}` : ""}
+                </p>
+              )}
+            </div>
           )}
           {isDone && (
             <div className="mt-2.5 flex gap-1.5">

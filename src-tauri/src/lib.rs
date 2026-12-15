@@ -7,7 +7,10 @@ use std::sync::{Mutex, OnceLock};
 use tauri::{Emitter, Manager};
 use tauri_plugin_store::StoreExt;
 
+use download_error::DownloadError;
+
 mod cbz;
+mod download_error;
 mod file_open;
 mod player;
 mod profile;
@@ -288,8 +291,27 @@ async fn get_magnet_files(id: u64, alldebrid_key: String) -> Result<Value, Strin
     .await
 }
 
+#[derive(serde::Serialize)]
+struct UnlockedLink {
+    link: String,
+    filename: String,
+}
+
+// Le nom vient de l'API : l'URL debridee ne le contient pas toujours (elle peut
+// se terminer par "/dl").
+fn parse_unlocked_link(json: &Value) -> Option<UnlockedLink> {
+    let link = json.pointer("/data/link")?.as_str()?.to_string();
+    let filename = json
+        .pointer("/data/filename")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| filename_from_url(&link));
+    Some(UnlockedLink { link, filename })
+}
+
 #[tauri::command]
-async fn unlock_link(link: String, alldebrid_key: String) -> Result<String, String> {
+async fn unlock_link(link: String, alldebrid_key: String) -> Result<UnlockedLink, String> {
     let json = alldebrid_json(
         http_client()
             .get("https://api.alldebrid.com/v4/link/unlock")
@@ -298,9 +320,7 @@ async fn unlock_link(link: String, alldebrid_key: String) -> Result<String, Stri
     )
     .await?;
 
-    json.pointer("/data/link")
-        .and_then(|v| v.as_str())
-        .map(str::to_string)
+    parse_unlocked_link(&json)
         .ok_or_else(|| "AllDebrid n'a pas fourni de lien de téléchargement.".to_string())
 }
 
@@ -356,29 +376,25 @@ fn default_download_dir(app: &tauri::AppHandle) -> Result<std::path::PathBuf, St
         .map_err(|e| e.to_string())
 }
 
-// Prefixe des erreurs de dossier de destination : le front les distingue pour
-// afficher un message clair et stopper un telechargement groupe.
-const DIR_ERR: &str = "dir:";
-
 // Verifie que le dossier de destination est utilisable avant d'ecrire. Sans ca,
 // un disque externe debranche remonte une erreur systeme incomprehensible.
-fn ensure_dir_available(dir: &std::path::Path) -> Result<(), String> {
+fn ensure_dir_available(dir: &std::path::Path) -> Result<(), DownloadError> {
     if dir.is_dir() {
         return Ok(());
     }
     // Aucun ancetre existant (ex. "G:\\" absent) : le support n'est pas monte.
     if !dir.ancestors().skip(1).any(|a| a.is_dir()) {
-        return Err(format!(
-            "{DIR_ERR}Dossier de téléchargement introuvable : {}. Le disque n'est pas branché ou n'est plus monté.",
+        return Err(DownloadError::destination(format!(
+            "Dossier de téléchargement introuvable : {}. Le disque n'est pas branché ou n'est plus monté.",
             dir.display()
-        ));
+        )));
     }
     std::fs::create_dir_all(dir).map_err(|e| {
-        format!(
-            "{DIR_ERR}Impossible de créer le dossier {} : {}",
+        DownloadError::destination(format!(
+            "Impossible de créer le dossier {} : {}",
             dir.display(),
             io_err(e)
-        )
+        ))
     })
 }
 
@@ -410,18 +426,19 @@ fn unique_path(dir: &std::path::Path, filename: &str) -> std::path::PathBuf {
 
 // Telecharge `url` vers `dir` (ou le dossier Telechargements de l'OS si vide),
 // en streamant le corps et en emettant des evenements de progression.
-// Retourne le chemin final. Renvoie Err("cancelled") si annule.
+// Retourne le chemin final. 
 #[tauri::command]
 async fn download_to_dir(
     app: tauri::AppHandle,
     state: tauri::State<'_, DownloadState>,
     id: String,
     url: String,
+    filename: String,
     dir: String,
     subdir: Option<String>,
-) -> Result<String, String> {
+) -> Result<String, DownloadError> {
     let base_dir = if dir.trim().is_empty() {
-        default_download_dir(&app)?
+        default_download_dir(&app).map_err(DownloadError::destination)?
     } else {
         std::path::PathBuf::from(&dir)
     };
@@ -441,41 +458,38 @@ async fn download_to_dir(
         _ => base_dir,
     };
 
-    let dest = unique_path(&target_dir, &filename_from_url(&url));
+    let dest = unique_path(&target_dir, &sanitize_filename(&filename));
 
     let client = http_client();
     let res = client
         .get(&url)
         .send()
         .await
-        .map_err(|e| net_err("le serveur de telechargement", e))?;
+        .map_err(DownloadError::from_network)?;
 
     if !res.status().is_success() {
         let status = res.status();
         eprintln!("[telechargement] HTTP {}", status);
-        return Err(format!(
-            "Le serveur de téléchargement a répondu HTTP {}. Le lien a peut-être expiré : relancez le débridage.",
-            status.as_u16()
-        ));
+        return Err(DownloadError::from_status(status.as_u16()));
     }
 
     let total = res.content_length().unwrap_or(0);
     let mut file = std::fs::File::create(&dest)
-        .map_err(|e| format!("{DIR_ERR}Écriture impossible dans {} : {}", target_dir.display(), io_err(e)))?;
+        .map_err(|e| DownloadError::from_write(&target_dir, e))?;
     let mut downloaded: u64 = 0;
     let mut last_emit = std::time::Instant::now();
     let mut stream = res.bytes_stream();
 
-    let result: Result<(), String> = async {
+    let result: Result<(), DownloadError> = async {
         while let Some(chunk) = stream.next().await {
             // Verifie l'annulation sans tenir le verrou au-dela de l'await suivant.
             if state.cancelled.lock().unwrap().remove(&id) {
-                return Err("cancelled".to_string());
+                return Err(DownloadError::cancelled());
             }
 
-            let chunk = chunk.map_err(|e| net_err("le serveur de telechargement", e))?;
+            let chunk = chunk.map_err(DownloadError::from_network)?;
             file.write_all(&chunk)
-                .map_err(|e| format!("Écriture du fichier impossible : {}", io_err(e)))?;
+                .map_err(|e| DownloadError::from_write(&target_dir, e))?;
             downloaded += chunk.len() as u64;
 
             // Throttle les events (~10/s) pour ne pas noyer le front.
@@ -645,4 +659,25 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unlocked_link_uses_api_filename() {
+        let json = serde_json::json!({
+            "data": { "link": "https://x.debrid.it/abc/dl", "filename": "Film.2024.mkv" }
+        });
+        assert_eq!(parse_unlocked_link(&json).unwrap().filename, "Film.2024.mkv");
+    }
+
+    #[test]
+    fn unlocked_link_falls_back_to_url() {
+        let json = serde_json::json!({
+            "data": { "link": "https://x.debrid.it/dl/abc/Mon%20Film.mkv" }
+        });
+        assert_eq!(parse_unlocked_link(&json).unwrap().filename, "Mon Film.mkv");
+    }
 }

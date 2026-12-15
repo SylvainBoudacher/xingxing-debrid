@@ -29,6 +29,7 @@ import {
   filterEntries,
   splitBlocks,
   statusCounts,
+  withoutOwned,
   type RadarBlockItem,
   type RadarFilters,
 } from "@/lib/radar/view";
@@ -113,8 +114,12 @@ export function RadarPage({
     const o = owned.get(e.id);
     return !!o && o.certain.size + o.uncertain.size > 0;
   };
-  const { released, waiting } = splitBlocks(
-    filterEntries(radar.entries, filters, inLibrary),
+  const entries = useMemo(
+    () => radar.entries.map((e) => withoutOwned(e, owned.get(e.id)!.certain)),
+    [radar.entries, owned],
+  );
+  const { released, waiting, finished } = splitBlocks(
+    filterEntries(entries, filters, inLibrary),
     filters.state,
   );
 
@@ -205,7 +210,7 @@ export function RadarPage({
             {radar.entries.length > 0 && (
               <RadarFiltersBar
                 filters={filters}
-                counts={statusCounts(radar.entries, filters, inLibrary)}
+                counts={statusCounts(entries, filters, inLibrary)}
                 onChange={setFilters}
               />
             )}
@@ -214,13 +219,15 @@ export function RadarPage({
                 Aucun titre suivi. Ajoutez un film ou une saison pour être prévenu de sa sortie.
               </p>
             )}
-            {radar.entries.length > 0 && released.length + waiting.length === 0 && (
-              <p className="py-16 text-center text-sm text-zinc-500">
-                Aucun titre ne correspond aux filtres.
-              </p>
-            )}
+            {radar.entries.length > 0 &&
+              released.length + waiting.length + finished.length === 0 && (
+                <p className="py-16 text-center text-sm text-zinc-500">
+                  Aucun titre ne correspond aux filtres.
+                </p>
+              )}
             {block("Trouvé sur C411", released)}
             {block("🎯 Ciblé", waiting)}
+            {block("Terminé", finished)}
           </>
         )}
       </div>
