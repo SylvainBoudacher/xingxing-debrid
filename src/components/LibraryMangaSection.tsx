@@ -32,6 +32,7 @@ import {
   endBulkDownload,
   getDownloadBatchSize,
   isBulkCancelled,
+  recordDownloadFailure,
 } from "@/lib/downloads";
 import { downloadVolume, forgetLocalFile } from "@/lib/mangaDownload";
 import { planImports, type PlannedImport } from "@/lib/mangaImport";
@@ -337,6 +338,7 @@ export function LibraryMangaSection({
             await downloadVolume(entry.mangaId, volume, key, entry.meta.title);
             await refresh();
           } catch (err) {
+            recordDownloadFailure(volume.fileName, err);
             if (firstError === null) firstError = err;
           } finally {
             markDownloading(volumeKey(volume), false);

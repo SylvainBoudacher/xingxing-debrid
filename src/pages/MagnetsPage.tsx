@@ -22,7 +22,9 @@ import { fetchWithTimeout, readJson, toastNetworkError } from "@/lib/networkErro
 import { toast } from "sonner";
 import { invoke } from "@tauri-apps/api/core";
 import {
+  recordDownloadFailure,
   startDownload,
+  type UnlockedLink,
   beginBulkDownload,
   bulkTaskStart,
   bulkTaskEnd,
@@ -247,12 +249,13 @@ export function MagnetsPage({
         if (isBulkCancelled()) return;
         bulkTaskStart();
         try {
-          const url = await invoke<string>("unlock_link", {
+          const unlocked = await invoke<UnlockedLink>("unlock_link", {
             link: file.link,
             alldebridKey: apiKeyRef.current,
           });
-          await startDownload(url);
+          await startDownload(unlocked);
         } catch (err) {
+          recordDownloadFailure(file.name.split("/").pop() ?? file.name, err);
           firstError ??= err;
         } finally {
           bulkTaskEnd();

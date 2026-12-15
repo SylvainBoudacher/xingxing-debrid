@@ -1,4 +1,4 @@
-import { startDownload } from "@/lib/downloads";
+import { startDownload, type UnlockedLink } from "@/lib/downloads";
 import { updateVolume, type MangaVolume } from "@/lib/mangaLibrary";
 import { resolveMangaTarget } from "@/lib/mangaPaths";
 import { requestMangaRead } from "@/lib/mangaReadRequest";
@@ -15,13 +15,13 @@ export async function downloadVolume(
   allDebridKey: string,
   seriesTitle: string,
 ): Promise<string | null> {
-  const url = await invoke<string>("unlock_link", {
+  const unlocked = await invoke<UnlockedLink>("unlock_link", {
     link: volume.link,
     alldebridKey: allDebridKey,
   });
   const { dir, subdir } = await resolveMangaTarget(seriesTitle);
   // La notification de fin ouvre le tome dans le lecteur de l'application.
-  const path = await startDownload(url, subdir, dir, () =>
+  const path = await startDownload(unlocked, subdir, dir, () =>
     requestMangaRead({ mangaId, fileName: volume.fileName, infoHash: volume.infoHash }),
   );
   if (path) {

@@ -16,7 +16,9 @@ import { toast } from "sonner";
 import vlcLogo from "@/assets/vlc.png";
 import { invoke } from "@tauri-apps/api/core";
 import {
+  recordDownloadFailure,
   startDownload,
+  type UnlockedLink,
   beginBulkDownload,
   bulkTaskStart,
   bulkTaskEnd,
@@ -112,7 +114,10 @@ export function FilesModal({
   async function handleOpenVlc(link: string) {
     setVlcing(link);
     try {
-      const url = await invoke<string>("unlock_link", { link, alldebridKey: apiKey });
+      const { link: url } = await invoke<UnlockedLink>("unlock_link", {
+        link,
+        alldebridKey: apiKey,
+      });
       await openInVlc([url]);
       toast.success("Ouvert dans VLC");
     } catch (err) {
@@ -135,12 +140,13 @@ export function FilesModal({
         if (isBulkCancelled()) return;
         bulkTaskStart();
         try {
-          const url = await invoke<string>("unlock_link", {
+          const unlocked = await invoke<UnlockedLink>("unlock_link", {
             link: file.link,
             alldebridKey: apiKey,
           });
-          await startDownload(url);
+          await startDownload(unlocked);
         } catch (err) {
+          recordDownloadFailure(file.name.split("/").pop() ?? file.name, err);
           firstError ??= err;
         } finally {
           bulkTaskEnd();
@@ -190,12 +196,13 @@ export function FilesModal({
         if (isBulkCancelled()) return;
         bulkTaskStart();
         try {
-          const url = await invoke<string>("unlock_link", {
+          const unlocked = await invoke<UnlockedLink>("unlock_link", {
             link: file.link,
             alldebridKey: apiKey,
           });
-          await startDownload(url);
+          await startDownload(unlocked);
         } catch (err) {
+          recordDownloadFailure(file.name.split("/").pop() ?? file.name, err);
           firstError ??= err;
         } finally {
           bulkTaskEnd();
@@ -215,8 +222,8 @@ export function FilesModal({
   async function handleDownload(link: string) {
     setDownloading(link);
     try {
-      const url = await invoke<string>("unlock_link", { link, alldebridKey: apiKey });
-      await startDownload(url);
+      const unlocked = await invoke<UnlockedLink>("unlock_link", { link, alldebridKey: apiKey });
+      await startDownload(unlocked);
     } catch (err) {
       toastNetworkError(err, () => handleDownload(link));
     } finally {
@@ -227,7 +234,10 @@ export function FilesModal({
   async function handleCopy(link: string) {
     setCopying(link);
     try {
-      const url = await invoke<string>("unlock_link", { link, alldebridKey: apiKey });
+      const { link: url } = await invoke<UnlockedLink>("unlock_link", {
+        link,
+        alldebridKey: apiKey,
+      });
       await navigator.clipboard.writeText(url);
       toast.success("Lien copié");
     } catch (err) {
