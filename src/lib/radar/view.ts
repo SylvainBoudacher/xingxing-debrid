@@ -16,32 +16,46 @@ export interface RadarFilters {
 
 export type RadarStatusCounts = Record<RadarFilters["state"], number>;
 
+// Ligne telle qu'affichée, une fois la bibliothèque prise en compte.
+export interface RadarViewEntry extends RadarEntry {
+  movieOwned?: boolean;
+}
+
 export interface RadarBlockItem {
-  entry: RadarEntry;
+  entry: RadarViewEntry;
   status: RadarStatus;
 }
 
+// Un contenu déjà en bibliothèque n'est plus à annoncer.
+export function withoutOwned(entry: RadarEntry, owned: Set<ContentKey>): RadarViewEntry {
+  return {
+    ...entry,
+    alerts: entry.alerts.filter((a) => !owned.has(a.content)),
+    movieOwned: owned.has("movie"),
+  };
+}
+
 // Les épisodes trouvés restent affichés une fois vus, jusqu'à ce que la ligne soit complète.
-function foundStatus(entry: RadarEntry): RadarStatus | null {
+function foundStatus(entry: RadarViewEntry): RadarStatus | null {
   const complete = isComplete(entry);
   const alerts = complete ? entry.alerts.filter((a) => !a.seen) : entry.alerts;
   if (alerts.some((a) => a.level === "full")) return "released";
   if (alerts.length > 0) return "partial";
   if (!complete) return null;
-  return entry.season === null ? "released" : "finished";
+  return entry.season === null && !entry.movieOwned ? "released" : "finished";
 }
 
 // Tant qu'elle n'est pas complète, une ligne reste ciblée, même avec des épisodes trouvés.
-export function entryStatuses(entry: RadarEntry): RadarStatus[] {
+export function entryStatuses(entry: RadarViewEntry): RadarStatus[] {
   const found = foundStatus(entry);
   return [...(found ? [found] : []), ...(isComplete(entry) ? [] : ["waiting" as const])];
 }
 
 export function filterEntries(
-  entries: RadarEntry[],
+  entries: RadarViewEntry[],
   filters: RadarFilters,
   inLibrary: (entry: RadarEntry) => boolean,
-): RadarEntry[] {
+): RadarViewEntry[] {
   const query = normalize(filters.query);
   return entries.filter((entry) => {
     if (query && !normalize(entry.item.title).includes(query)) return false;
@@ -53,7 +67,7 @@ export function filterEntries(
 }
 
 export function statusCounts(
-  entries: RadarEntry[],
+  entries: RadarViewEntry[],
   filters: RadarFilters,
   inLibrary: (entry: RadarEntry) => boolean,
 ): RadarStatusCounts {
@@ -63,14 +77,13 @@ export function statusCounts(
   return counts;
 }
 
-const RELEASED_ORDER: RadarStatus[] = ["released", "partial", "finished"];
-
 export function splitBlocks(
-  entries: RadarEntry[],
+  entries: RadarViewEntry[],
   state: RadarFilters["state"],
 ): {
   released: RadarBlockItem[];
   waiting: RadarBlockItem[];
+  finished: RadarBlockItem[];
 } {
   const sorted = [...entries].sort((a, b) => a.item.title.localeCompare(b.item.title, "fr"));
   const shown = (status: RadarStatus) => state === "all" || state === status;
@@ -78,7 +91,11 @@ export function splitBlocks(
     shown(status)
       ? sorted.filter((e) => entryStatuses(e).includes(status)).map((entry) => ({ entry, status }))
       : [];
-  return { released: RELEASED_ORDER.flatMap(itemsOf), waiting: itemsOf("waiting") };
+  return {
+    released: [...itemsOf("released"), ...itemsOf("partial")],
+    waiting: itemsOf("waiting"),
+    finished: itemsOf("finished"),
+  };
 }
 
 const episodeNumber = (content: ContentKey) => Number(content.slice(1));

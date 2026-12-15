@@ -19,7 +19,7 @@ export function rowSummary(entry: RadarEntry, status: RadarStatus): string {
   if (status === "partial") {
     return `Alternative disponible : ${versionLabel(entry.alerts[entry.alerts.length - 1].version)}`;
   }
-  if (status === "finished") return "Saison terminée";
+  if (status === "finished") return entry.season === null ? "Film récupéré" : "Saison terminée";
   if (status === "released") {
     if (entry.season === null) return "Film disponible";
     const numbers = numbersOf(entry.alerts.filter((a) => a.level === "full").map((a) => a.content));

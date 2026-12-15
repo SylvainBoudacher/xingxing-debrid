@@ -1,2 +1,3 @@
 - Les fichiers téléchargés retrouvent leur vrai nom et leur extension, au lieu de « dl »
 - Un téléchargement en échec affiche maintenant la cause : lien expiré, connexion coupée, disque plein...
+- Radar : un film ou un épisode ajouté à la bibliothèque n'est plus annoncé comme trouvé

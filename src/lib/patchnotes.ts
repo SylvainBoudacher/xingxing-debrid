@@ -54,7 +54,7 @@ export const PATCH_NOTES: PatchNote[] = [
     version: "1.7.8",
     date: "15 décembre 2026",
     intro:
-      "La 1.7.8 corrige les fichiers téléchargés qui s'appelaient tous « dl » et explique enfin pourquoi un téléchargement échoue.",
+      "La 1.7.8 corrige les fichiers téléchargés qui s'appelaient tous « dl » et explique enfin pourquoi un téléchargement échoue. Le Radar cesse aussi d'annoncer ce que vous avez déjà.",
     sections: [
       {
         title: "Nom des fichiers",
@@ -71,6 +71,14 @@ export const PATCH_NOTES: PatchNote[] = [
           "Le message reste affiché jusqu'à ce que vous retiriez la carte, avec la quantité déjà téléchargée au moment de la coupure.",
           "Dans un téléchargement groupé, chaque fichier refusé par AllDebrid apparaît dans la liste avec sa propre explication.",
           "Si le disque est plein, le téléchargement groupé s'arrête au lieu d'échouer fichier par fichier.",
+        ],
+      },
+      {
+        title: "Radar",
+        items: [
+          "Un film ou un épisode ajouté à votre bibliothèque n'apparaît plus dans « Trouvé sur C411 » et ne compte plus dans la pastille du menu.",
+          "Les films récupérés et les saisons terminées ont leur propre section « Terminé », en bas de la page.",
+          "Dans la fiche d'un film ou d'une série, le bouton Radar indique son action au survol.",
         ],
       },
     ],
