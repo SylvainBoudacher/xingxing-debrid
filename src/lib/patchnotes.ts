@@ -51,6 +51,31 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "1.7.8",
+    date: "15 décembre 2026",
+    intro:
+      "La 1.7.8 corrige les fichiers téléchargés qui s'appelaient tous « dl » et explique enfin pourquoi un téléchargement échoue.",
+    sections: [
+      {
+        title: "Nom des fichiers",
+        items: [
+          "Les fichiers téléchargés retrouvent leur vrai nom et leur extension, au lieu de « dl ».",
+          "Le titre, la jaquette et le rangement des épisodes par série et par saison, qui dépendent de ce nom, sont corrigés aussi.",
+          "Les fichiers déjà enregistrés sous le nom « dl » ne sont pas renommés : redonnez-leur leur nom et leur extension, ou téléchargez-les à nouveau.",
+        ],
+      },
+      {
+        title: "Erreurs de téléchargement",
+        items: [
+          "La carte d'un téléchargement en échec indique maintenant la cause : lien expiré, serveur indisponible, connexion coupée, disque plein ou débranché, droits insuffisants...",
+          "Le message reste affiché jusqu'à ce que vous retiriez la carte, avec la quantité déjà téléchargée au moment de la coupure.",
+          "Dans un téléchargement groupé, chaque fichier refusé par AllDebrid apparaît dans la liste avec sa propre explication.",
+          "Si le disque est plein, le téléchargement groupé s'arrête au lieu d'échouer fichier par fichier.",
+        ],
+      },
+    ],
+  },
+  {
     version: "1.7.7",
     date: "10 novembre 2026",
     intro:

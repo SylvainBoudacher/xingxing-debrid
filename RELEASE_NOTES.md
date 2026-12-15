@@ -1,2 +1,2 @@
-- Nouvelle page Radar : surveillez films et séries, alerte dès qu'une version attendue sort sur C411
-- Corrections d'interface remontées par les utilisateurs
+- Les fichiers téléchargés retrouvent leur vrai nom et leur extension, au lieu de « dl »
+- Un téléchargement en échec affiche maintenant la cause : lien expiré, connexion coupée, disque plein...
