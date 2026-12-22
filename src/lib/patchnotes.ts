@@ -1,4 +1,5 @@
 import noelV180Img from "@/assets/patchnote/v1.8.0/noel.webp";
+import canardsMysteresV180Img from "@/assets/patchnote/v1.8.0/canards-mysteres.webp";
 import radarV177Img from "@/assets/patchnote/v1.7.7/radar.webp";
 import newCanardV173Img from "@/assets/patchnote/v1.7.3/newCanard.webp";
 import newPageSerieV170Img from "@/assets/patchnote/v1.7.0/newPageSerie.webp";
@@ -77,6 +78,7 @@ export const PATCH_NOTES: PatchNote[] = [
           "Attrapez-les et déposez-les dans la boutique pour les garder : ils restent dans votre collection après les fêtes.",
           "Ils ont leur propre section « Noël » dans le Canardex, sans changer le total des espèces à découvrir.",
         ],
+        images: [{ src: canardsMysteresV180Img, caption: "Qui se cache dans la piscine ?" }],
       },
       {
         title: "Bibliothèque, likes et réglages",
