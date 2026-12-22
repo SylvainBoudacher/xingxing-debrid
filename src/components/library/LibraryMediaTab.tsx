@@ -3,21 +3,18 @@ import type { LibraryCardControls } from "@/components/library/cardControls";
 import { LibraryItems } from "@/components/library/LibraryItems";
 import { LibraryCustomBar } from "@/components/LibraryCustomBar";
 import { LibraryDisplayMenu } from "@/components/LibraryDisplayMenu";
-import { LibraryResumeBanner } from "@/components/LibraryResumeBanner";
 import { LibraryToolbar } from "@/components/LibraryToolbar";
-import type { LibraryEntry } from "@/lib/library";
-import { replaceEntry } from "@/lib/libraryActions";
 import type { LibraryLayout } from "@/lib/libraryPrefs";
 import type { LibraryCategories } from "@/lib/useLibraryCategories";
 import type { LibraryDisplay } from "@/lib/useLibraryDisplay";
 import type { LibraryItemsView } from "@/lib/useLibraryItems";
 import type { LibrarySelection } from "@/lib/useLibrarySelection";
 import { AnimatePresence } from "motion/react";
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 
 interface LibraryMediaTabProps {
+  tabs: ReactNode;
   bar: { ref: Ref<HTMLDivElement>; top: number; stuck: boolean };
-  entries: LibraryEntry[];
   view: LibraryItemsView;
   query: string;
   onQueryChange: (query: string) => void;
@@ -25,15 +22,13 @@ interface LibraryMediaTabProps {
   categories: LibraryCategories;
   selection: LibrarySelection;
   controls: LibraryCardControls;
-  onOpen: (hash: string | null, groupId: number | null) => void;
-  tmdbKey?: string;
   onNavigate: (page: Page) => void;
 }
 
-/** Onglet Films & Séries : barre d'outils, reprise, catégories et titres. */
+/** Onglet Films & Séries : barre d'outils, catégories et titres. */
 export function LibraryMediaTab({
+  tabs,
   bar,
-  entries,
   view,
   query,
   onQueryChange,
@@ -41,8 +36,6 @@ export function LibraryMediaTab({
   categories,
   selection,
   controls,
-  onOpen,
-  tmdbKey,
   onNavigate,
 }: LibraryMediaTabProps) {
   const { prefs, change, genreFilter } = display;
@@ -69,6 +62,7 @@ export function LibraryMediaTab({
   return (
     <>
       <LibraryToolbar
+        tabs={tabs}
         barRef={bar.ref}
         top={bar.top}
         stuck={bar.stuck}
@@ -96,24 +90,6 @@ export function LibraryMediaTab({
           />
         }
       />
-
-      {/* Reprise du prochain épisode : masquée dès qu'une recherche, un filtre
-      ou un genre est actif, on cherche alors autre chose. */}
-      <AnimatePresence>
-        {!query && prefs.filter === "all" && genreFilter.size === 0 && (
-          <LibraryResumeBanner
-            entries={entries}
-            onOpen={onOpen}
-            onChange={replaceEntry}
-            debrid={controls.debrid}
-            autoWatchOnPlay={controls.autoWatchOnPlay}
-            simple={controls.simple}
-            tmdbKey={tmdbKey}
-            collapsed={prefs.resumeCollapsed}
-            onToggleCollapsed={() => change("resumeCollapsed", !prefs.resumeCollapsed)}
-          />
-        )}
-      </AnimatePresence>
 
       <AnimatePresence>
         {prefs.grouping === "category" && (

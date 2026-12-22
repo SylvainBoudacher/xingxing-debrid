@@ -3,6 +3,7 @@ import {
   detail as tmdbDetail,
   personCredits,
   recommendations,
+  titleLogo,
   tmdbKeys,
   tvSeason,
   type TmdbEpisode,
@@ -23,6 +24,21 @@ export function useTmdbDetail(meta: TmdbMeta | undefined, tmdbKey: string | unde
     staleTime: TMDB_STALE_MS,
     queryFn: () => tmdbDetail(meta!.mediaType, meta!.id, tmdbKey as string),
   }).data;
+}
+
+/** Logo du titre. Undefined tant que TMDB n'a pas répondu, null s'il n'y en a pas. */
+export function useTmdbLogo(
+  meta: TmdbMeta | undefined,
+  tmdbKey: string | undefined,
+): string | null | undefined {
+  const enabled = !!meta && !!tmdbKey;
+  const { data, isError } = useQuery({
+    queryKey: tmdbKeys.logo(meta?.mediaType ?? "movie", meta?.id ?? 0),
+    enabled,
+    staleTime: TMDB_STALE_MS,
+    queryFn: () => titleLogo(meta!.mediaType, meta!.id, tmdbKey as string),
+  });
+  return !enabled || isError ? null : data;
 }
 
 // Épisodes TMDB indexés par saison puis par numéro.

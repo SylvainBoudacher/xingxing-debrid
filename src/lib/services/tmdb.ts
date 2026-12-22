@@ -133,6 +133,7 @@ export const tmdbKeys = {
   tvDetail: (id: number) => ["tmdb", "tv", id] as const,
   tvSeason: (id: number, season: number) => ["tmdb", "tv", id, "season", season] as const,
   detail: (mt: TmdbMediaType, id: number) => ["tmdb", "detail", mt, id] as const,
+  logo: (mt: TmdbMediaType, id: number) => ["tmdb", "logo", mt, id] as const,
   recommendations: (mt: TmdbMediaType, id: number) => ["tmdb", "recommendations", mt, id] as const,
   personCredits: (personId: number) => ["tmdb", "person", personId, "credits"] as const,
 };
@@ -250,6 +251,20 @@ export function detail(mt: TmdbMediaType, id: number, apiKey: string) {
   return get<TmdbDetail>(
     `${BASE}/${mt}/${id}?api_key=${apiKey}&language=fr-FR&append_to_response=credits`,
   );
+}
+
+// Logo du titre en PNG, français de préférence. Null si TMDB n'en a pas : null
+// plutôt qu'undefined, que TanStack Query refuse comme résultat.
+export async function titleLogo(
+  mt: TmdbMediaType,
+  id: number,
+  apiKey: string,
+): Promise<string | null> {
+  const { logos = [] } = await get<{
+    logos?: Array<{ file_path: string; iso_639_1: string | null }>;
+  }>(`${BASE}/${mt}/${id}/images?api_key=${apiKey}&include_image_language=fr,en,null`);
+  const usable = logos.filter((l) => l.file_path.endsWith(".png"));
+  return (usable.find((l) => l.iso_639_1 === "fr") ?? usable[0])?.file_path ?? null;
 }
 
 export function tvDetail(id: number, apiKey: string) {

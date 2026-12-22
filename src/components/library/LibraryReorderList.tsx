@@ -30,7 +30,7 @@ export function LibraryReorderList({
         axis="xy"
         values={entries}
         onReorder={reorderEntries}
-        className={`grid gap-3 ${POSTER_GRID[prefs.posterSize]}`}
+        className={`grid gap-5 ${POSTER_GRID[prefs.posterSize]}`}
       >
         {entries.map((e) => (
           <LibraryReorderablePoster key={e.infoHash} entry={e}>

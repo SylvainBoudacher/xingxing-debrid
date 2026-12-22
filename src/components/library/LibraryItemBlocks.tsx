@@ -75,7 +75,7 @@ export function LibraryItemBlocks({
       onToggleCollapsed={display.toggleBlock}
     >
       {(items) => (
-        <div className={layout === "grid" ? `grid gap-3 ${POSTER_GRID[posterSize]}` : "space-y-2"}>
+        <div className={layout === "grid" ? `grid gap-5 ${POSTER_GRID[posterSize]}` : "space-y-2"}>
           {items.map(renderItem)}
         </div>
       )}

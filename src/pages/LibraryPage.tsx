@@ -3,7 +3,10 @@ import { BulkConfirmDialog } from "@/components/BulkConfirmDialog";
 import { DebridFilesModal } from "@/components/DebridFilesModal";
 import { DiscoverReleasesModal } from "@/components/DiscoverReleasesModal";
 import type { LibraryCardControls } from "@/components/library/cardControls";
+import { LibraryAmbience } from "@/components/library/LibraryAmbience";
 import { LibraryCategoryNaming } from "@/components/library/LibraryCategoryNaming";
+import { LibraryHero } from "@/components/library/LibraryHero";
+import { LibraryHeroToggle } from "@/components/library/LibraryHeroToggle";
 import { LibraryMediaTab } from "@/components/library/LibraryMediaTab";
 import { LibraryTmdbMatch, type TmdbMatchTarget } from "@/components/library/LibraryTmdbMatch";
 import { LibraryMangaSection } from "@/components/LibraryMangaSection";
@@ -26,6 +29,7 @@ import { useLibraryCategories } from "@/lib/useLibraryCategories";
 import { useLibraryDebrid } from "@/lib/useLibraryDebrid";
 import { useLibraryDisplay } from "@/lib/useLibraryDisplay";
 import { useLibraryGenres } from "@/lib/useLibraryGenres";
+import { useLibraryHero } from "@/lib/useLibraryHero";
 import { useLibraryItems } from "@/lib/useLibraryItems";
 import { useLibrarySelection } from "@/lib/useLibrarySelection";
 import { useLikes } from "@/lib/useLikes";
@@ -106,6 +110,12 @@ export function LibraryPage({
   });
   const { naming } = categories;
   const view = useLibraryItems(entries, display, query, categories.config);
+  const hero = useLibraryHero(entries);
+  // Masqué dès qu'une recherche, un filtre ou un genre est actif : on cherche
+  // alors autre chose, et les résultats remontent en haut de la page.
+  const browsing = !query && display.prefs.filter === "all" && display.genreFilter.size === 0;
+  const heroTarget = tab === "media" && browsing ? hero.active : null;
+  const heroCollapsed = display.prefs.resumeCollapsed;
   const magnets = useLibraryDebrid(entries, initialAllDebridKey);
   const debrid = useDebridActions(getAllDebridKey);
   // Les genres alimentent le filtre comme le regroupement : ceux qui manquent
@@ -204,8 +214,13 @@ export function LibraryPage({
       : undefined,
   };
 
+  const tabs = <LibraryTabs tab={tab} onSwitch={setTab} />;
+
   return (
     <main className="relative flex min-h-screen flex-col bg-[#f4f6fc] bg-[radial-gradient(ellipse_70%_45%_at_50%_20%,_#d7e0fb_0%,_#edf1fa_45%,_#fafbfe_75%)] dark:bg-black dark:bg-[radial-gradient(ellipse_70%_45%_at_50%_20%,_#0c1d56_0%,_#04091a_45%,_#000000_75%)]">
+      {/* Hors du bloc qui recule : une transformation y casserait le fond fixe. */}
+      {tab === "media" && <LibraryAmbience entries={entries} posterPath={hero.posterPath} />}
+
       {/* Recul façon modale iOS sous la fiche, centré sur la partie visible de
       la page. Le survol d'une carte précharge sa fiche. */}
       <motion.div
@@ -214,7 +229,7 @@ export function LibraryPage({
         animate={{ scale: receded ? RECEDE_SCALE : 1 }}
         transition={RECEDE_TRANSITION}
         style={{ transformOrigin: `50% ${window.scrollY + window.innerHeight / 2}px` }}
-        className="flex flex-1 flex-col"
+        className="relative flex flex-1 flex-col"
       >
         {/* Header */}
         {/* inert : la grille reste montée sous la fiche plein écran, hors d'atteinte
@@ -237,11 +252,35 @@ export function LibraryPage({
           }
         />
 
+        <div inert={titleSubject !== null}>
+          <AnimatePresence initial={false}>
+            {heroTarget && !heroCollapsed && (
+              <LibraryHero
+                key="hero"
+                hero={hero}
+                active={heroTarget}
+                controls={controls}
+                onOpen={openTitle}
+                onCollapse={() => display.change("resumeCollapsed", true)}
+                tmdbKey={tmdbKey}
+              />
+            )}
+          </AnimatePresence>
+        </div>
+
         <div
           inert={titleSubject !== null}
-          className="mx-auto w-full max-w-5xl flex-1 px-6 pt-6 pb-10 sm:px-8"
+          className="mx-auto w-full max-w-5xl flex-1 relative px-6 pt-6 pb-10 sm:px-8"
         >
-          <LibraryTabs tab={tab} onSwitch={setTab} />
+          {tab === "manga" && <div className="mb-4 flex justify-center">{tabs}</div>}
+
+          {heroTarget && heroCollapsed && (
+            <LibraryHeroToggle
+              kind={heroTarget.kind}
+              count={hero.targets.length}
+              onExpand={() => display.change("resumeCollapsed", false)}
+            />
+          )}
 
           {tab === "manga" && (
             <LibraryMangaSection
@@ -256,8 +295,8 @@ export function LibraryPage({
 
           {tab === "media" && (
             <LibraryMediaTab
+              tabs={tabs}
               bar={{ ref: barRef, top: barTop, stuck: barStuck }}
-              entries={entries}
               view={view}
               query={query}
               onQueryChange={setQuery}
@@ -265,8 +304,6 @@ export function LibraryPage({
               categories={categories}
               selection={selection}
               controls={controls}
-              onOpen={openTitle}
-              tmdbKey={tmdbKey}
               onNavigate={onNavigate}
             />
           )}
