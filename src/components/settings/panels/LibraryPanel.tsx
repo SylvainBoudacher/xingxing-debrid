@@ -1,21 +1,11 @@
 import { Library } from "lucide-react";
-import { useEffect, useState } from "react";
+import { setAppPref } from "@/lib/appPrefs";
+import { useAppPrefs } from "@/lib/useAppPrefs";
 import { SettingsPanel } from "../SettingsPanel";
 import { FieldTitle, SettingRow, Toggle } from "../controls";
-import { settingsStore as store } from "../store";
 
 export function LibraryPanel() {
-  const [autoWatchOnPlay, setAutoWatchOnPlay] = useState(true);
-
-  useEffect(() => {
-    store.get<boolean>("auto_watch_on_play").then((v) => setAutoWatchOnPlay(v ?? true));
-  }, []);
-
-  async function handleChange(v: boolean) {
-    setAutoWatchOnPlay(v);
-    await store.set("auto_watch_on_play", v);
-    await store.save();
-  }
+  const { autoWatchOnPlay } = useAppPrefs();
 
   return (
     <SettingsPanel
@@ -32,7 +22,7 @@ export function LibraryPanel() {
         title="Marquer comme vu à la lecture"
         description="Coche l'épisode ou le film dès que vous cliquez sur le bouton VLC."
       >
-        <Toggle checked={autoWatchOnPlay} onChange={handleChange} />
+        <Toggle checked={autoWatchOnPlay} onChange={(v) => setAppPref("autoWatchOnPlay", v)} />
       </SettingRow>
     </SettingsPanel>
   );

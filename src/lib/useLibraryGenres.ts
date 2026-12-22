@@ -56,7 +56,7 @@ export function useLibraryGenres(
     return () => {
       active = false;
     };
-    // onResolved est stable côté appelant (setEntries + persistance).
+    // onResolved est stable côté appelant (updateLibrary).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entries, tmdbKey, enabled]);
 }

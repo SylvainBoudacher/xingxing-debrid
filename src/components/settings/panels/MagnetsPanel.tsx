@@ -1,37 +1,11 @@
 import { Magnet } from "lucide-react";
-import { useEffect, useState } from "react";
+import { setAppPref } from "@/lib/appPrefs";
+import { useAppPrefs } from "@/lib/useAppPrefs";
 import { SettingsPanel } from "../SettingsPanel";
 import { FieldTitle, PanelDivider, SettingRow, Toggle } from "../controls";
-import { settingsStore as store } from "../store";
 
 export function MagnetsPanel() {
-  const [hideNfo, setHideNfo] = useState(true);
-  const [skipNfoDownload, setSkipNfoDownload] = useState(true);
-  const [confirmDelete, setConfirmDelete] = useState(true);
-
-  useEffect(() => {
-    store.get<boolean>("hide_nfo_files").then((v) => setHideNfo(v ?? true));
-    store.get<boolean>("skip_nfo_download").then((v) => setSkipNfoDownload(v ?? true));
-    store.get<boolean>("confirm_delete").then((v) => setConfirmDelete(v ?? true));
-  }, []);
-
-  async function handleHideNfo(v: boolean) {
-    setHideNfo(v);
-    await store.set("hide_nfo_files", v);
-    await store.save();
-  }
-
-  async function handleSkipNfoDownload(v: boolean) {
-    setSkipNfoDownload(v);
-    await store.set("skip_nfo_download", v);
-    await store.save();
-  }
-
-  async function handleConfirmDelete(v: boolean) {
-    setConfirmDelete(v);
-    await store.set("confirm_delete", v);
-    await store.save();
-  }
+  const prefs = useAppPrefs();
 
   return (
     <SettingsPanel
@@ -49,14 +23,17 @@ export function MagnetsPanel() {
           title="Ne pas afficher les fichiers .nfo"
           description="Les masque dans la liste des fichiers d'un magnet."
         >
-          <Toggle checked={hideNfo} onChange={handleHideNfo} />
+          <Toggle checked={prefs.hideNfoFiles} onChange={(v) => setAppPref("hideNfoFiles", v)} />
         </SettingRow>
 
         <SettingRow
           title="Ne pas télécharger les fichiers .nfo"
           description={'Les exclut des téléchargements groupés ("Tout télécharger").'}
         >
-          <Toggle checked={skipNfoDownload} onChange={handleSkipNfoDownload} />
+          <Toggle
+            checked={prefs.skipNfoDownload}
+            onChange={(v) => setAppPref("skipNfoDownload", v)}
+          />
         </SettingRow>
       </div>
 
@@ -71,7 +48,7 @@ export function MagnetsPanel() {
         title="Confirmer avant suppression"
         description="Désactivez pour supprimer immédiatement, sans fenêtre de confirmation."
       >
-        <Toggle checked={confirmDelete} onChange={handleConfirmDelete} />
+        <Toggle checked={prefs.confirmDelete} onChange={(v) => setAppPref("confirmDelete", v)} />
       </SettingRow>
     </SettingsPanel>
   );

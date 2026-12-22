@@ -1,3 +1,4 @@
+import type { TmdbItem } from "@/lib/tmdbItem";
 import { LazyStore } from "@tauri-apps/plugin-store";
 
 export interface LikedItem {
@@ -15,13 +16,65 @@ export interface LikedItem {
 
 const store = new LazyStore("likes.json", { defaults: {}, autoSave: false });
 
-export async function getLikes(): Promise<LikedItem[]> {
-  return (await store.get<LikedItem[]>("items")) ?? [];
+// Source de vérité des favoris, lue une seule fois sur disque. Toute écriture
+// part de cette liste, jamais d'une copie gardée par une page.
+let cache: LikedItem[] | null = null;
+const listeners = new Set<() => void>();
+
+function setCache(items: LikedItem[]): void {
+  cache = items;
+  listeners.forEach((l) => l());
 }
 
-export async function saveLikes(items: LikedItem[]): Promise<void> {
-  await store.set("items", items);
+export function subscribeLikes(cb: () => void): () => void {
+  listeners.add(cb);
+  return () => listeners.delete(cb);
+}
+
+/** Lecture synchrone : null tant que getLikes n'a pas résolu. */
+export function getCachedLikes(): LikedItem[] | null {
+  return cache;
+}
+
+export async function getLikes(): Promise<LikedItem[]> {
+  if (cache !== null) return cache;
+  const stored = (await store.get<LikedItem[]>("items")) ?? [];
+  // Une autre lecture a pu aboutir pendant l'attente.
+  if (cache === null) setCache(stored);
+  return cache ?? stored;
+}
+
+async function updateLikes(change: (prev: LikedItem[]) => LikedItem[]): Promise<void> {
+  await getLikes();
+  // Relu après l'attente : un autre changement a pu passer entre-temps.
+  const next = change(cache ?? []);
+  setCache(next);
+  await store.set("items", next);
   await store.save();
+}
+
+export function likeKey(item: Pick<LikedItem, "mediaType" | "id">): string {
+  return `${item.mediaType}-${item.id}`;
+}
+
+export function toggleLike(item: TmdbItem): Promise<void> {
+  const key = likeKey(item);
+  return updateLikes((prev) =>
+    prev.some((l) => likeKey(l) === key)
+      ? prev.filter((l) => likeKey(l) !== key)
+      : [{ ...item, likedAt: Date.now() }, ...prev],
+  );
+}
+
+/** Fusionne une liste importée sans doublons. Renvoie le nombre d'ajouts. */
+export async function importLikes(imported: LikedItem[]): Promise<number> {
+  let added: LikedItem[] = [];
+  await updateLikes((prev) => {
+    const keys = new Set(prev.map(likeKey));
+    added = imported.filter((l) => !keys.has(likeKey(l)));
+    return [...added, ...prev];
+  });
+  return added.length;
 }
 
 // Valide un JSON importe et retourne les items exploitables

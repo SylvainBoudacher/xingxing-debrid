@@ -2,7 +2,7 @@ import { Compass, Download, Upload } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { useRef } from "react";
 import { toast } from "sonner";
-import { getLikes, parseLikesJson, saveLikes } from "@/lib/likes";
+import { getLikes, importLikes, parseLikesJson } from "@/lib/likes";
 import { FieldTitle, SectionHeading } from "../controls";
 import { networkErrorMessage } from "@/lib/networkError";
 
@@ -27,14 +27,10 @@ export function DiscoverListSection() {
     e.target.value = "";
     if (!file) return;
     try {
-      const imported = parseLikesJson(await file.text());
-      const existing = await getLikes();
-      const keys = new Set(existing.map((l) => `${l.mediaType}-${l.id}`));
-      const added = imported.filter((l) => !keys.has(`${l.mediaType}-${l.id}`));
-      await saveLikes([...added, ...existing]);
+      const added = await importLikes(parseLikesJson(await file.text()));
       toast.success(
-        added.length
-          ? `${added.length} contenu${added.length > 1 ? "s" : ""} importé${added.length > 1 ? "s" : ""}`
+        added > 0
+          ? `${added} contenu${added > 1 ? "s" : ""} importé${added > 1 ? "s" : ""}`
           : "Aucun nouveau contenu à importer",
       );
     } catch {

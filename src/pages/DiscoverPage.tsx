@@ -15,7 +15,7 @@ import {
 } from "@/lib/discoverReleases";
 import { getCachedLibrary, loadLibrary } from "@/lib/library";
 import { LETTERBOXD_FEED } from "@/lib/letterboxdFeed";
-import { type LikedItem } from "@/lib/likes";
+import { toggleLike } from "@/lib/likes";
 import { queryClient } from "@/lib/queryClient";
 import { useLikes } from "@/lib/useLikes";
 import { ownedTmdbKeys } from "@/lib/recommendations";
@@ -58,8 +58,6 @@ interface DiscoverPageProps {
   /** Clés C411 et AllDebrid pré-chargées par useAppInit */
   initialC411Key?: string | null;
   initialAllDebridKey?: string | null;
-  /** Likes pré-chargés par useAppInit */
-  initialLikes?: LikedItem[];
   /** Lance une recherche brute sur un tracker (C411 / Nyaa) via la page principale */
   onSearchTracker: (query: string, source: "c411" | "nyaa") => void;
   /** Ouvre directement la fiche bibliothèque d'un titre (action "Voir" des toasts) */
@@ -83,7 +81,6 @@ export function DiscoverPage({
   initialTmdbKey,
   initialC411Key,
   initialAllDebridKey,
-  initialLikes,
   onSearchTracker,
   onOpenLibraryItem,
   onOpenMangaLibrary,
@@ -91,7 +88,7 @@ export function DiscoverPage({
   const [tmdbKey, setTmdbKey] = useState<string | null | undefined>(
     initialTmdbKey !== undefined ? initialTmdbKey : undefined,
   );
-  const { likes, likedKeys, toggleLike } = useLikes(initialLikes);
+  const { likes, likedKeys } = useLikes();
   const [selected, setSelected] = useState<TmdbItem | null>(null);
   // Recherche de l'onglet Mangas : la barre du haut est partagée, son contenu
   // dépend de l'univers affiché (TMDB ou MangaDex).

@@ -28,14 +28,13 @@ import {
   applyEnrichment,
   canEnrichTmdb,
   flushLibrary,
-  getCachedLibrary,
   groupLibraryEntries,
   isWholeWatched,
   libraryCounts,
   loadLibrary,
   progressRatio,
-  saveLibraryDebounced,
   setWholeWatched,
+  updateLibrary,
   type DisplayItem,
   type LibraryEntry,
   type TmdbMeta,
@@ -86,16 +85,18 @@ import {
 } from "@/lib/services/allDebrid";
 import { useDebridActions } from "@/lib/useDebridActions";
 import { ownedTmdbKeys } from "@/lib/recommendations";
+import { toggleLike } from "@/lib/likes";
 import { useLikes } from "@/lib/useLikes";
 import { useSendToDebrid } from "@/lib/useSendToDebrid";
 import type { TmdbItem } from "@/lib/tmdbItem";
 import { useStickyBar } from "@/lib/useStickyBar";
 import { useTitleTransition } from "@/lib/useTitleTransition";
+import { useLibrary } from "@/lib/useLibrary";
 import { useLibraryGenres } from "@/lib/useLibraryGenres";
 import { useLibraryMagnetStatus } from "@/lib/useLibraryMagnetStatus";
-import { resolvePageViewMode, type ViewMode } from "@/lib/viewMode";
+import { resolveViewMode } from "@/lib/appPrefs";
+import { useAppPrefs } from "@/lib/useAppPrefs";
 import { invoke } from "@tauri-apps/api/core";
-import { LazyStore } from "@tauri-apps/plugin-store";
 import { PageHeader } from "@/components/PageHeader";
 import { AnimatePresence, motion, Reorder } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -115,13 +116,10 @@ interface LibraryPageProps {
   initialTab?: LibraryTab;
   /** Oeuvre manga à ouvrir directement (action "Voir" d'une fiche) */
   initialMangaId?: string | null;
-  initialViewMode?: ViewMode;
   /** Fiche à ouvrir directement (venant de l'action "Voir" d'un toast) */
   initialExpandedHash?: string | null;
   initialExpandedGroupId?: number | null;
 }
-
-const store = new LazyStore("settings.json", { defaults: {}, autoSave: false });
 
 // La fiche C411 attend un TmdbItem : les métadonnées enregistrées n'ont pas de
 // titre original (la recherche retombe sur le titre affiché).
@@ -153,7 +151,6 @@ export function LibraryPage({
   initialAllDebridKey,
   initialTmdbKey,
   initialC411Key,
-  initialViewMode,
   initialTab,
   initialMangaId,
   initialExpandedHash,
@@ -173,11 +170,12 @@ export function LibraryPage({
   useEffect(() => subscribeMangaRead(() => setTab("manga")), []);
   // Lecteur ou fiche manga ouverts : Escape leur revient, pas au retour accueil.
   const [mangaBusy, setMangaBusy] = useState(false);
-  const [entries, setEntries] = useState<LibraryEntry[]>(() => getCachedLibrary() ?? []);
+  const entries = useLibrary();
   const [filter, setFilter] = useState<Filter>(prefs.filter);
   const [sort, setSort] = useState<Sort>(prefs.sort);
   const [query, setQuery] = useState("");
-  const [viewMode, setViewMode] = useState<ViewMode>(initialViewMode ?? "simple");
+  const appPrefs = useAppPrefs();
+  const simpleView = resolveViewMode(appPrefs, "library") === "simple";
   const [layout, setLayout] = useState<Layout>(prefs.layout);
   const [posterSize, setPosterSize] = useState<LibraryPosterSize>(prefs.posterSize);
   const [grouping, setGrouping] = useState<GroupMode>(prefs.grouping);
@@ -208,7 +206,6 @@ export function LibraryPage({
   const [pendingMangaId, setPendingMangaId] = useState<string | null>(initialMangaId ?? null);
   const [matchingHash, setMatchingHash] = useState<string | null>(null);
   const [matchingGroupId, setMatchingGroupId] = useState<number | null>(null);
-  const [autoWatchOnPlay, setAutoWatchOnPlay] = useState(true);
   // Fiche C411 ouverte par-dessus une série : recherche d'épisodes manquants.
   const [findMore, setFindMore] = useState<TmdbItem | null>(null);
   // Fiche plein écran ouverte (série ou titre seul).
@@ -227,7 +224,7 @@ export function LibraryPage({
   const receded = titleSubject !== null;
   const debrid = useDebridActions(() => initialAllDebridKey ?? "");
 
-  const { likedKeys, toggleLike } = useLikes();
+  const { likedKeys } = useLikes();
   // Badge « Dans la bibliothèque » des suggestions de la fiche.
   const ownedKeys = useMemo(() => ownedTmdbKeys(entries), [entries]);
   const { sendingHash, libraryHash, debridModal, setDebridModal, sendToDebrid } = useSendToDebrid({
@@ -238,7 +235,6 @@ export function LibraryPage({
       if (item.mediaType === "tv") openTitle(null, item.id);
       else openTitle(infoHash, null);
     },
-    onLibraryChange: () => void loadLibrary().then(setEntries),
   });
 
   // Statut AllDebrid des magnets encore en cours de débridage (poll tant
@@ -282,28 +278,17 @@ export function LibraryPage({
 
     // Fusion avec l'état COURANT (l'utilisateur a pu cocher pendant le fetch) :
     // applyEnrichment préserve `watched`. On retire les entrées sans vidéo.
-    setEntries((prev) => {
-      const next = prev.flatMap((e) => {
+    updateLibrary((prev) =>
+      prev.flatMap((e) => {
         const files = byHash.get(e.infoHash);
         if (!files) return [e];
         return files.some((f) => isVideoFile(f.name)) ? [applyEnrichment(e, files)] : [];
-      });
-      saveLibraryDebounced(next);
-      return next;
-    });
+      }),
+    );
   }
 
   useEffect(() => {
-    loadLibrary().then((loaded) => {
-      setEntries(loaded);
-      enrichMissing(loaded);
-    });
-    if (initialViewMode === undefined) {
-      resolvePageViewMode(store, "library").then(setViewMode);
-    }
-    store.get<boolean>("auto_watch_on_play").then((v) => {
-      if (v !== null && v !== undefined) setAutoWatchOnPlay(v);
-    });
+    loadLibrary().then(enrichMissing);
     // Rattrapage : la page s'est ouverte avant la fin de la lecture du splash.
     if (initialPrefs.current === null) {
       void loadLibraryPrefs().then((p) => {
@@ -447,27 +432,16 @@ export function LibraryPage({
     onBack,
   ]);
 
-  // Updaters fonctionnels : identité stable (deps vides) pour ne pas casser le
-  // React.memo des cartes, tout en lisant le dernier état via `prev`.
-  const persist = useCallback((next: LibraryEntry[]) => {
-    setEntries(next);
-    saveLibraryDebounced(next);
-  }, []);
+  // Identité stable (deps vides) pour ne pas casser le React.memo des cartes,
+  // tout en lisant le dernier état via `prev`.
+  const reorder = useCallback((next: LibraryEntry[]) => updateLibrary(() => next), []);
 
   const handleChange = useCallback((updated: LibraryEntry) => {
-    setEntries((prev) => {
-      const next = prev.map((e) => (e.infoHash === updated.infoHash ? updated : e));
-      saveLibraryDebounced(next);
-      return next;
-    });
+    updateLibrary((prev) => prev.map((e) => (e.infoHash === updated.infoHash ? updated : e)));
   }, []);
 
   const handleRemove = useCallback((infoHash: string) => {
-    setEntries((prev) => {
-      const next = prev.filter((e) => e.infoHash !== infoHash);
-      saveLibraryDebounced(next);
-      return next;
-    });
+    updateLibrary((prev) => prev.filter((e) => e.infoHash !== infoHash));
   }, []);
 
   const cancelDebrid = useCallback(
@@ -490,25 +464,18 @@ export function LibraryPage({
 
   const removeHashes = useCallback((hashes: string[]) => {
     const set = new Set(hashes);
-    setEntries((prev) => {
-      const next = prev.filter((e) => !set.has(e.infoHash));
-      saveLibraryDebounced(next);
-      return next;
-    });
+    updateLibrary((prev) => prev.filter((e) => !set.has(e.infoHash)));
   }, []);
 
   // Ré-insère des entrées supprimées (annulation). Ignore celles déjà présentes.
   const restoreEntries = useCallback((restored: LibraryEntry[]) => {
-    setEntries((prev) => {
+    updateLibrary((prev) => {
       const have = new Set(prev.map((e) => e.infoHash));
-      const merged = [...prev, ...restored.filter((e) => !have.has(e.infoHash))];
-      saveLibraryDebounced(merged);
-      return merged;
+      return [...prev, ...restored.filter((e) => !have.has(e.infoHash))];
     });
   }, []);
 
-  // Dernier état rendu, pour retrouver les entrées supprimées sans passer par
-  // un updater (qui s'exécute deux fois en StrictMode).
+  // Dernier état rendu, pour retrouver les entrées supprimées.
   const entriesRef = useRef(entries);
   useEffect(() => {
     entriesRef.current = entries;
@@ -553,20 +520,16 @@ export function LibraryPage({
   }, []);
 
   function bulkSetWatched(value: boolean) {
-    setEntries((prev) => {
-      const next = prev.map((e) => (selected.has(e.infoHash) ? setWholeWatched(e, value) : e));
-      saveLibraryDebounced(next);
-      return next;
-    });
+    updateLibrary((prev) =>
+      prev.map((e) => (selected.has(e.infoHash) ? setWholeWatched(e, value) : e)),
+    );
   }
 
   function toggleWatched(entry: LibraryEntry) {
-    setEntries((prev) => {
-      const value = !isWholeWatched(entry);
-      const next = prev.map((e) => (e.infoHash === entry.infoHash ? setWholeWatched(e, value) : e));
-      saveLibraryDebounced(next);
-      return next;
-    });
+    const value = !isWholeWatched(entry);
+    updateLibrary((prev) =>
+      prev.map((e) => (e.infoHash === entry.infoHash ? setWholeWatched(e, value) : e)),
+    );
   }
 
   function bulkRemove() {
@@ -688,14 +651,12 @@ export function LibraryPage({
   // Les genres alimentent le filtre comme le regroupement : ceux qui manquent
   // sont récupérés une fois puis écrits dans la bibliothèque.
   const applyGenres = useCallback((genresById: Map<string, number[]>) => {
-    setEntries((prev) => {
-      const next = prev.map((e) => {
+    updateLibrary((prev) =>
+      prev.map((e) => {
         const ids = e.tmdb && genresById.get(`${e.tmdb.mediaType}:${e.tmdb.id}`);
         return ids ? { ...e, tmdb: { ...e.tmdb!, genreIds: ids } } : e;
-      });
-      saveLibraryDebounced(next);
-      return next;
-    });
+      }),
+    );
   }, []);
 
   useLibraryGenres(entries, initialTmdbKey, true, applyGenres);
@@ -774,8 +735,8 @@ export function LibraryPage({
           onRemove={removeEntry}
           onOpen={openEntry}
           debrid={debrid}
-          simple={viewMode === "simple"}
-          autoWatchOnPlay={autoWatchOnPlay}
+          simple={simpleView}
+          autoWatchOnPlay={appPrefs.autoWatchOnPlay}
           magnet={magnetFor(item.entry)}
           onCancelDebrid={cancelDebrid}
           cancellingDebrid={cancellingHash === item.entry.infoHash}
@@ -788,7 +749,7 @@ export function LibraryPage({
           onRemove={removeTitle}
           onOpen={openGroup}
           debrid={debrid}
-          autoWatchOnPlay={autoWatchOnPlay}
+          autoWatchOnPlay={appPrefs.autoWatchOnPlay}
         />
       ),
     );
@@ -801,7 +762,7 @@ export function LibraryPage({
           key={item.entry.infoHash}
           layoutId={`poster-${item.entry.infoHash}`}
           entry={item.entry}
-          simple={viewMode === "simple"}
+          simple={simpleView}
           expanded={expandedHash === item.entry.infoHash}
           selectMode={selectMode}
           selected={selected.has(item.entry.infoHash)}
@@ -923,8 +884,8 @@ export function LibraryPage({
                     onOpen={openTitle}
                     onChange={handleChange}
                     debrid={debrid}
-                    autoWatchOnPlay={autoWatchOnPlay}
-                    simple={viewMode === "simple"}
+                    autoWatchOnPlay={appPrefs.autoWatchOnPlay}
+                    simple={simpleView}
                     tmdbKey={initialTmdbKey ?? undefined}
                     collapsed={resumeCollapsed}
                     onToggleCollapsed={toggleResumeCollapsed}
@@ -962,7 +923,7 @@ export function LibraryPage({
                   as="div"
                   axis="xy"
                   values={visible}
-                  onReorder={persist}
+                  onReorder={reorder}
                   className={`grid gap-3 ${POSTER_GRID[posterSize]}`}
                 >
                   {visible.map((e) => (
@@ -986,7 +947,7 @@ export function LibraryPage({
                   )}
                 </LibraryBlocks>
               ) : canReorder ? (
-                <Reorder.Group axis="y" values={visible} onReorder={persist} className="space-y-2">
+                <Reorder.Group axis="y" values={visible} onReorder={reorder} className="space-y-2">
                   {visible.map((e) => (
                     <LibraryReorderableCard
                       key={e.infoHash}
@@ -995,8 +956,8 @@ export function LibraryPage({
                       onRemove={removeEntry}
                       onOpen={openEntry}
                       debrid={debrid}
-                      simple={viewMode === "simple"}
-                      autoWatchOnPlay={autoWatchOnPlay}
+                      simple={simpleView}
+                      autoWatchOnPlay={appPrefs.autoWatchOnPlay}
                       magnet={magnetFor(e)}
                       onCancelDebrid={cancelDebrid}
                       cancellingDebrid={cancellingHash === e.infoHash}
@@ -1041,8 +1002,8 @@ export function LibraryPage({
             onRemove={handleRemove}
             onClose={closeTitle}
             debrid={debrid}
-            simple={viewMode === "simple"}
-            autoWatchOnPlay={autoWatchOnPlay}
+            simple={simpleView}
+            autoWatchOnPlay={appPrefs.autoWatchOnPlay}
             tmdbKey={initialTmdbKey ?? undefined}
             onEnrichTmdb={
               initialTmdbKey
@@ -1132,11 +1093,9 @@ export function LibraryPage({
             tmdbKey={initialTmdbKey}
             onPick={(meta) => {
               const hashes = new Set(matchingGroupEntries.map((e) => e.infoHash));
-              setEntries((prev) => {
-                const next = prev.map((e) => (hashes.has(e.infoHash) ? { ...e, tmdb: meta } : e));
-                saveLibraryDebounced(next);
-                return next;
-              });
+              updateLibrary((prev) =>
+                prev.map((e) => (hashes.has(e.infoHash) ? { ...e, tmdb: meta } : e)),
+              );
               setMatchingGroupId(null);
               // Le groupe est identifié par son id TMDB : après changement,
               // l'ancien groupe n'existe plus, on ferme la modale de détail.

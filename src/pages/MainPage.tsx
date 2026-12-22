@@ -38,8 +38,8 @@ import type { MangaRelease } from "@/lib/mangaReleases";
 import { getCachedMangaLibrary, loadMangaLibrary, ownedMangaIds } from "@/lib/mangaLibrary";
 import { useAddMangaRelease } from "@/lib/useAddMangaRelease";
 import { MODE_BAR_ACCENT, SEARCH_MODES, type SearchMode } from "@/lib/searchModes";
-import { resolvePageViewMode, type ViewMode } from "@/lib/viewMode";
-import { LazyStore } from "@tauri-apps/plugin-store";
+import { resolveViewMode, setAppPref } from "@/lib/appPrefs";
+import { useAppPrefs } from "@/lib/useAppPrefs";
 import {
   ArrowDown,
   ArrowUp,
@@ -71,8 +71,6 @@ import {
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-
-const store = new LazyStore("settings.json", { defaults: {}, autoSave: false });
 
 const titleWords = "Que voulez-vous télécharger ?".split(" ");
 
@@ -213,9 +211,6 @@ interface MainPageProps {
   initialC411Key?: string | null;
   initialAllDebridKey?: string | null;
   initialTmdbKey?: string | null;
-  /** Préférences UI pré-lues par useAppInit */
-  initialPatchnotesSeen?: string | null;
-  initialSearchViewMode?: ViewMode;
   initialIdleAutoHide?: boolean;
   /** Mode courant de la barre, conservé par App entre les navigations */
   searchMode: SearchMode;
@@ -242,8 +237,6 @@ export function MainPage({
   initialC411Key,
   initialAllDebridKey,
   initialTmdbKey,
-  initialPatchnotesSeen,
-  initialSearchViewMode,
   initialIdleAutoHide = true,
   initialSearch,
   onSearchConsumed,
@@ -278,12 +271,9 @@ export function MainPage({
   const [libraryIndex, setLibraryIndex] = useState<number | null>(null);
   const [debridModal, setDebridModal] = useState<DebridModal | null>(null);
   const [mangaLink, setMangaLink] = useState<MangaRelease | null>(null);
-  const [showPatchNotif, setShowPatchNotif] = useState(
-    initialPatchnotesSeen !== undefined ? initialPatchnotesSeen !== LATEST_VERSION : false,
-  );
-  const [simpleSearchView, setSimpleSearchView] = useState(
-    (initialSearchViewMode ?? "simple") === "simple",
-  );
+  const prefs = useAppPrefs();
+  const showPatchNotif = prefs.patchnotesSeen !== LATEST_VERSION;
+  const simpleSearchView = resolveViewMode(prefs, "search") === "simple";
   const [tmdbKey, setTmdbKey] = useState<string | null | undefined>(initialTmdbKey);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const apiKeyRef = useRef<string>(initialC411Key ?? "");
@@ -292,8 +282,6 @@ export function MainPage({
   const initialPropsRef = useRef({
     c411Key: initialC411Key,
     allDebridKey: initialAllDebridKey,
-    patchnotesSeen: initialPatchnotesSeen,
-    searchViewMode: initialSearchViewMode,
   });
 
   const { addingHash, addRelease } = useAddMangaRelease({
@@ -370,48 +358,19 @@ export function MainPage({
   }, []);
 
   useEffect(() => {
-    const { c411Key, allDebridKey, patchnotesSeen, searchViewMode } = initialPropsRef.current;
-
-    // On ne re-fetch les clés que si elles n'ont pas été injectées
-    // (ex: navigation retour vers MainPage depuis une autre page).
-    const needsKeys = !c411Key && !allDebridKey;
-    const needsPrefs = searchViewMode === undefined || patchnotesSeen === undefined;
-
-    if (!needsKeys && !needsPrefs) return;
-
-    const jobs: Promise<unknown>[] = [];
-    if (needsKeys) {
-      jobs.push(
-        Promise.all([getApiKey("c411_api_key"), getApiKey("alldebrid_api_key")]).then(
-          ([fetchedC411Key, fetchedAllDebridKey]) => {
-            if (fetchedC411Key) apiKeyRef.current = fetchedC411Key;
-            if (fetchedAllDebridKey) allDebridKeyRef.current = fetchedAllDebridKey;
-          },
-        ),
-      );
-    }
-    if (needsPrefs) {
-      jobs.push(
-        Promise.all([
-          store.get<string>("patchnotes_seen"),
-          resolvePageViewMode(store, "search"),
-        ]).then(([fetchedPatchnotesSeen, fetchedSearchViewMode]) => {
-          if (patchnotesSeen === undefined && fetchedPatchnotesSeen !== LATEST_VERSION) {
-            setShowPatchNotif(true);
-          }
-          if (searchViewMode === undefined) {
-            setSimpleSearchView(fetchedSearchViewMode === "simple");
-          }
-        }),
-      );
-    }
-    Promise.allSettled(jobs);
+    const { c411Key, allDebridKey } = initialPropsRef.current;
+    // On ne re-fetch les clés que si elles n'ont pas été injectées.
+    if (c411Key || allDebridKey) return;
+    void Promise.all([getApiKey("c411_api_key"), getApiKey("alldebrid_api_key")]).then(
+      ([fetchedC411Key, fetchedAllDebridKey]) => {
+        if (fetchedC411Key) apiKeyRef.current = fetchedC411Key;
+        if (fetchedAllDebridKey) allDebridKeyRef.current = fetchedAllDebridKey;
+      },
+    );
   }, []);
 
-  async function dismissPatchNotif() {
-    setShowPatchNotif(false);
-    await store.set("patchnotes_seen", LATEST_VERSION);
-    await store.save();
+  function dismissPatchNotif() {
+    setAppPref("patchnotesSeen", LATEST_VERSION);
   }
 
   useEffect(() => {

@@ -13,6 +13,7 @@ import { MangaWelcomeModal } from "@/components/MangaWelcomeModal";
 import { Toaster } from "@/components/ui/sonner";
 import { UpdateDialog } from "@/components/UpdateDialog";
 import { getApiKey } from "@/lib/apiKeys";
+import { setAppPref } from "@/lib/appPrefs";
 import { isBrowserPreview } from "@/lib/devTauriShim";
 import { prefetchLibrary } from "@/lib/library";
 import { loadCategories } from "@/lib/libraryCategories";
@@ -98,10 +99,8 @@ function App() {
   const {
     loading: appInitLoading,
     tmdbKey: initTmdbKey,
-    likes: initLikes,
     c411Key: initC411Key,
     allDebridKey: initAllDebridKey,
-    prefs: initPrefs,
     applyKeys,
   } = useAppInit();
   const [page, setPageState] = useState<Page | null>(null);
@@ -124,7 +123,6 @@ function App() {
   // Mode de la barre de recherche de l'accueil : remonté ici pour survivre au
   // démontage de MainPage lors d'une navigation.
   const [searchMode, setSearchMode] = useState<SearchMode>("discover");
-  const [patchnotesSeenVersion, setPatchnotesSeenVersion] = useState<string | null>(null);
   const [devMode, setDevMode] = useState(false);
   const [showMangaWelcome, setShowMangaWelcome] = useState(false);
   const [summerEnabled, setSummerEnabled] = useState(true);
@@ -300,7 +298,7 @@ function App() {
   }
 
   function handleNavigate(p: Page) {
-    if (p === "patchnotes") setPatchnotesSeenVersion(LATEST_VERSION);
+    if (p === "patchnotes") setAppPref("patchnotesSeen", LATEST_VERSION);
     // "manga" n'est plus une page : c'est l'onglet Mangas de la Découverte.
     if (p === "manga") {
       setDiscoverQuery("");
@@ -555,8 +553,6 @@ function App() {
               initialC411Key={initC411Key}
               initialAllDebridKey={initAllDebridKey}
               initialTmdbKey={initTmdbKey}
-              initialPatchnotesSeen={patchnotesSeenVersion ?? initPrefs.patchnotesSeen}
-              initialSearchViewMode={initPrefs.searchViewMode}
               initialIdleAutoHide={idleAutoHide && summerEnabled && !isBrowserPreview}
               searchMode={searchMode}
               onSearchModeChange={setSearchMode}
@@ -573,9 +569,6 @@ function App() {
               hasPendingUpdate={availableUpdate !== null}
               onShowPendingUpdate={() => setPendingUpdate(availableUpdate)}
               initialAllDebridKey={initAllDebridKey}
-              initialViewMode={initPrefs.viewMode}
-              initialHideNfoFiles={initPrefs.hideNfoFiles}
-              initialSkipNfoDownload={initPrefs.skipNfoDownload}
             />
           </PageView>
         )}
@@ -590,7 +583,6 @@ function App() {
               initialAllDebridKey={initAllDebridKey}
               initialTmdbKey={initTmdbKey}
               initialC411Key={initC411Key}
-              initialViewMode={initPrefs.libraryViewMode}
               initialTab={libraryTab}
               initialMangaId={mangaLibraryId}
               initialExpandedHash={libraryExpandedHash}
@@ -638,7 +630,6 @@ function App() {
               initialTmdbKey={initTmdbKey}
               initialC411Key={initC411Key}
               initialAllDebridKey={initAllDebridKey}
-              initialLikes={initLikes}
               onSearchTracker={launchTrackerSearch}
               onOpenLibraryItem={openLibraryItem}
               onOpenMangaLibrary={openMangaEntry}

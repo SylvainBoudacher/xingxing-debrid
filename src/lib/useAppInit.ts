@@ -17,7 +17,7 @@ import { allDebridKeys, fetchMagnets } from "@/lib/services/allDebrid";
 import { preloadDiscoverPosters } from "@/lib/discoverPosterPreload";
 import { loadLibrary } from "@/lib/library";
 import { pickSeeds } from "@/lib/recommendations";
-import { type ViewMode, resolveAllViewModes } from "@/lib/viewMode";
+import { loadAppPrefs } from "@/lib/appPrefs";
 
 export type WindowLaunchMode = "small" | "large" | "maximized" | "custom";
 
@@ -43,32 +43,12 @@ async function prefetchRecommendations(key: string, likes: LikedItem[]) {
   );
 }
 
-export interface AppPrefs {
-  /** Mode d'affichage de la recherche (simple / detailed) */
-  searchViewMode: ViewMode;
-  /** Mode d'affichage de la liste de magnets */
-  viewMode: ViewMode;
-  /** Mode d'affichage de la bibliothèque */
-  libraryViewMode: ViewMode;
-  /** Dernière version de patch notes vue — pour le badge de notification */
-  patchnotesSeen: string | null;
-  /** Masquer les fichiers .nfo dans la liste des fichiers */
-  hideNfoFiles: boolean;
-  /** Ne pas inclure les .nfo dans le téléchargement global */
-  skipNfoDownload: boolean;
-  /** Masquer l'interface apres inactivite sur la page principale */
-  idleAutoHide: boolean;
-}
-
 export interface AppInitResult {
   /** true tant que le chargement initial est en cours */
   loading: boolean;
   tmdbKey: string | null;
   c411Key: string | null;
   allDebridKey: string | null;
-  likes: LikedItem[];
-  /** Préférences UI lues pendant le splash — zéro latence à l'ouverture des pages */
-  prefs: AppPrefs;
   /** Met à jour les clés en mémoire après une sauvegarde (sans redémarrage).
    *  Partiel : seules les clés fournies sont modifiées. */
   applyKeys: (keys: {
@@ -78,16 +58,6 @@ export interface AppInitResult {
   }) => void;
 }
 
-const DEFAULT_PREFS: AppPrefs = {
-  searchViewMode: "simple",
-  viewMode: "simple",
-  libraryViewMode: "simple",
-  patchnotesSeen: null,
-  hideNfoFiles: true,
-  skipNfoDownload: true,
-  idleAutoHide: true,
-};
-
 /**
  * Exécuté une seule fois au montage de l'App.
  *
@@ -96,7 +66,7 @@ const DEFAULT_PREFS: AppPrefs = {
  *
  * - Utilisateur connu :
  *   Phase 1 — bloquante (nécessaire avant d'afficher quoi que ce soit) :
- *     · Lecture des 3 clés API + likes + préférences UI
+ *     · Lecture des 3 clés API + likes
  *     · Prefetch TMDB page 1 des 4 sources (mieux notés, tendances, populaires,
  *       sorties) × films/séries + animations
  *     · Prefetch magnets AllDebrid
@@ -118,8 +88,6 @@ export function useAppInit(): AppInitResult {
   const [tmdbKey, setTmdbKey] = useState<string | null>(null);
   const [c411Key, setC411Key] = useState<string | null>(null);
   const [allDebridKey, setAllDebridKey] = useState<string | null>(null);
-  const [likes, setLikes] = useState<LikedItem[]>([]);
-  const [prefs, setPrefs] = useState<AppPrefs>(DEFAULT_PREFS);
 
   useEffect(() => {
     let cancelled = false;
@@ -148,6 +116,8 @@ export function useAppInit(): AppInitResult {
       const [setupComplete, welcomeSeen] = await Promise.all([
         store.get<boolean>("setup_complete"),
         store.get<boolean>("welcome_v1_seen"),
+        // Lues même si le setup est à refaire : les pages s'en servent ensuite.
+        loadAppPrefs(),
       ]);
 
       if (cancelled) return;
@@ -162,45 +132,19 @@ export function useAppInit(): AppInitResult {
       const splashStart = Date.now();
 
       // ── Phase 1 : lecture parallèle de tout ce qu'on peut ─────────────────
-      const [
-        tmdbKeyValue,
-        allDebridKeyValue,
-        c411KeyValue,
-        likesData,
-        viewModes,
-        patchnotesSeen,
-        hideNfoFiles,
-        skipNfoDownload,
-        idleAutoHide,
-      ] = await Promise.all([
+      const [tmdbKeyValue, allDebridKeyValue, c411KeyValue, likesData] = await Promise.all([
         getApiKey("tmdb_api_key"),
         getApiKey("alldebrid_api_key"),
         getApiKey("c411_api_key"),
         getLikes(),
-        resolveAllViewModes(store),
-        store.get<string>("patchnotes_seen"),
-        store.get<boolean>("hide_nfo_files"),
-        store.get<boolean>("skip_nfo_download"),
-        store.get<boolean>("idle_auto_hide"),
       ]);
 
       if (cancelled) return;
 
       // Mise à jour de l'état en une seule passe
-      if (likesData.length > 0) setLikes(likesData);
       if (c411KeyValue) setC411Key(c411KeyValue);
       if (allDebridKeyValue) setAllDebridKey(allDebridKeyValue);
       if (tmdbKeyValue) setTmdbKey(tmdbKeyValue);
-
-      setPrefs({
-        searchViewMode: viewModes.search,
-        viewMode: viewModes.magnets,
-        libraryViewMode: viewModes.library,
-        patchnotesSeen: patchnotesSeen ?? null,
-        hideNfoFiles: hideNfoFiles ?? true,
-        skipNfoDownload: skipNfoDownload ?? true,
-        idleAutoHide: idleAutoHide ?? true,
-      });
 
       // Prefetch d'une page complète de la Découverte : les sources TMDB × films/séries
       // + les animations. Page 1 en bloquant, page 2 en fire-and-forget (scroll).
@@ -294,5 +238,5 @@ export function useAppInit(): AppInitResult {
     if (keys.tmdbKey !== undefined) setTmdbKey(keys.tmdbKey || null);
   }
 
-  return { loading, tmdbKey, c411Key, allDebridKey, likes, prefs, applyKeys };
+  return { loading, tmdbKey, c411Key, allDebridKey, applyKeys };
 }
