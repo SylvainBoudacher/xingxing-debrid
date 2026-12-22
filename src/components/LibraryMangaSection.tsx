@@ -1,30 +1,12 @@
-import { LibraryCategoryMenu } from "@/components/LibraryCategoryMenu";
-import { LibraryCustomBar } from "@/components/LibraryCustomBar";
-import { LibraryListNameModal } from "@/components/LibraryListNameModal";
-import { MangaBlocks } from "@/components/MangaBlocks";
+import { LibraryMangaTab } from "@/components/library/LibraryMangaTab";
 import { MangaImportModal } from "@/components/MangaImportModal";
 import { MangaRetagModal } from "@/components/MangaRetagModal";
-import { MangaListRow } from "@/components/MangaListRow";
-import { MangaPosterCard } from "@/components/MangaPosterCard";
 import { MangaReleasesModal } from "@/components/MangaReleasesModal";
-import { MangaSelectionBar } from "@/components/MangaSelectionBar";
-import { MangaToolbar } from "@/components/MangaToolbar";
 import { MangaTitlePage } from "@/components/mangaTitle/MangaTitlePage";
 import { volumeKey } from "@/components/mangaTitle/volumeActions";
 import { Button } from "@/components/ui/button";
-import { UNCLASSIFIED } from "@/lib/mangaCategories";
-import {
-  DEFAULT_MANGA_PREFS,
-  getCachedMangaPrefs,
-  loadMangaPrefs,
-  saveMangaPref,
-  type MangaFilter,
-  type MangaGrouping,
-  type MangaLayout,
-  type MangaSort,
-} from "@/lib/mangaPrefs";
-import { buildMangaBlocks, mangaCounts, visibleMangas } from "@/lib/mangaSections";
-import { useMangaCategories } from "@/lib/useMangaCategories";
+import { useMangaClassifying } from "@/lib/useMangaClassifying";
+import { useMangaDisplay } from "@/lib/useMangaDisplay";
 import {
   beginBulkDownload,
   bulkTaskEnd,
@@ -41,7 +23,6 @@ import {
   getCachedMangaLibrary,
   itemFromEntry,
   loadMangaLibrary,
-  mangaProgress,
   removeMangaEntry,
   removeVolume,
   resolvePendingTorrent,
@@ -59,10 +40,12 @@ import { ReaderPage } from "@/pages/ReaderPage";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { AnimatePresence } from "motion/react";
 import { BookMarked, Compass, FolderPlus } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { toast } from "sonner";
 
 interface LibraryMangaSectionProps {
+  tabs: ReactNode;
+  bar: { ref: Ref<HTMLDivElement>; top: number; stuck: boolean };
   getC411Key: () => string;
   getAllDebridKey: () => string;
   /** Oeuvre a ouvrir a l'arrivee (action "Voir" depuis la decouverte). */
@@ -83,6 +66,8 @@ interface ReadingSession {
 // Onglet "Mangas" de la bibliothèque : grille des oeuvres suivies, fiche
 // détaillée (tomes, téléchargement, progression) et lecteur plein écran.
 export function LibraryMangaSection({
+  tabs,
+  bar,
   getC411Key,
   getAllDebridKey,
   initialMangaId,
@@ -132,20 +117,6 @@ export function LibraryMangaSection({
     return subscribeMangaRead(() => void openRequested());
   }, []);
 
-  const prefs = getCachedMangaPrefs() ?? DEFAULT_MANGA_PREFS;
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<MangaFilter>(prefs.filter);
-  const [sort, setSort] = useState<MangaSort>(prefs.sort);
-  const [layout, setLayout] = useState<MangaLayout>(prefs.layout);
-  const [grouping, setGrouping] = useState<MangaGrouping>(prefs.grouping);
-  const [selectMode, setSelectMode] = useState(false);
-  const [picked, setPicked] = useState<Set<string>>(() => new Set());
-  // Saisie du nom d'une categorie : creation (avec ou sans selection a ranger)
-  // ou renommage.
-  const [naming, setNaming] = useState<
-    { mode: "create"; withSelection: boolean } | { mode: "rename"; id: string; name: string } | null
-  >(null);
-
   const refresh = useCallback(async () => {
     setEntries(await loadMangaLibrary());
   }, []);
@@ -160,27 +131,10 @@ export function LibraryMangaSection({
     };
   }, []);
 
-  useEffect(() => {
-    loadMangaPrefs().then((p) => {
-      setFilter(p.filter);
-      setSort(p.sort);
-      setLayout(p.layout);
-      setGrouping(p.grouping);
-    });
-  }, []);
-
   const mangaIds = useMemo(() => new Set(entries.map((e) => e.mangaId)), [entries]);
-  const categories = useMangaCategories(mangaIds);
-
-  const counts = useMemo(() => mangaCounts(entries), [entries]);
-  const visible = useMemo(
-    () => visibleMangas(entries, filter, query, sort),
-    [entries, filter, query, sort],
-  );
-  const blocks = useMemo(
-    () => buildMangaBlocks(visible, grouping, categories.config),
-    [visible, grouping, categories.config],
-  );
+  const display = useMangaDisplay(entries);
+  const classifying = useMangaClassifying(mangaIds);
+  const { naming } = classifying;
 
   const selected = useMemo(
     () => entries.find((e) => e.mangaId === selectedId) ?? null,
@@ -218,47 +172,6 @@ export function LibraryMangaSection({
     [refresh],
   );
 
-  function changeFilter(next: MangaFilter) {
-    setFilter(next);
-    saveMangaPref("filter", next);
-  }
-
-  function changeSort(next: MangaSort) {
-    setSort(next);
-    saveMangaPref("sort", next);
-  }
-
-  function changeLayout(next: MangaLayout) {
-    setLayout(next);
-    saveMangaPref("layout", next);
-  }
-
-  // Quitter le mode Personnalise ferme le rangement en cours : ses categories
-  // ne sont plus affichees.
-  function changeGrouping(next: MangaGrouping) {
-    setGrouping(next);
-    saveMangaPref("grouping", next);
-    if (next !== "category") exitSelect();
-  }
-
-  function exitSelect() {
-    setSelectMode(false);
-    setPicked(new Set());
-  }
-
-  function togglePicked(mangaId: string) {
-    setPicked((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(mangaId)) next.add(mangaId);
-      return next;
-    });
-  }
-
-  function classify(categoryId: string) {
-    categories.classify([...picked], categoryId);
-    exitSelect();
-  }
-
   const { addingHash, addRelease } = useAddMangaRelease({
     getC411Key,
     getAllDebridKey,
@@ -269,6 +182,9 @@ export function LibraryMangaSection({
   // Le "Réessayer" du toast rappelle la version courante de download, qu'une
   // closure ne peut pas capturer sans se referencer.
   const latestDownload = useRef<((mangaId: string, volume: MangaVolume) => void) | null>(null);
+  const latestDownloadMany = useRef<
+    ((entry: MangaEntry, volumes: MangaVolume[]) => Promise<void>) | null
+  >(null);
 
   const markDownloading = useCallback((key: string, busy: boolean) => {
     setDownloading((prev) => {
@@ -350,7 +266,7 @@ export function LibraryMangaSection({
         await Promise.all(Array.from({ length: Math.min(batchSize, queue.length) }, worker));
         if (firstError !== null) throw firstError;
       } catch (err) {
-        toastNetworkError(err, () => void downloadMany(entry, volumes));
+        toastNetworkError(err, () => latestDownloadMany.current?.(entry, volumes));
       } finally {
         endBulkDownload();
         setBulkDownloading(false);
@@ -362,7 +278,8 @@ export function LibraryMangaSection({
 
   useEffect(() => {
     latestDownload.current = download;
-  }, [download]);
+    latestDownloadMany.current = downloadMany;
+  }, [download, downloadMany]);
 
   // Lire un tome non telecharge le telecharge d'abord : l'utilisateur n'a pas a
   // enchainer deux actions.
@@ -491,7 +408,8 @@ export function LibraryMangaSection({
   if (entries.length === 0) {
     return (
       <>
-        <div className="flex flex-col items-center gap-3 py-24 text-center">
+        <div className="flex justify-center pt-6">{tabs}</div>
+        <div data-tab-view="content" className="flex flex-col items-center gap-3 py-24 text-center">
           <BookMarked className="h-8 w-8 text-zinc-400" />
           <p className="text-sm text-zinc-500">Aucun manga dans la bibliothèque.</p>
           <div className="flex items-center gap-2">
@@ -510,125 +428,20 @@ export function LibraryMangaSection({
     );
   }
 
-  const renderItems = (items: MangaEntry[]) =>
-    layout === "grid" ? (
-      <div className="grid grid-cols-3 gap-4 sm:grid-cols-4 lg:grid-cols-5">
-        {items.map((entry, i) => {
-          const progress = mangaProgress(entry);
-          return (
-            <MangaPosterCard
-              key={entry.mangaId}
-              item={itemFromEntry(entry)}
-              index={i}
-              progress={{ total: progress.total, read: progress.read }}
-              selectMode={selectMode}
-              selected={picked.has(entry.mangaId)}
-              onOpen={() =>
-                selectMode ? togglePicked(entry.mangaId) : setSelectedId(entry.mangaId)
-              }
-              onRemove={() => void removeMangaEntry(entry.mangaId).then(refresh)}
-            />
-          );
-        })}
-      </div>
-    ) : (
-      <div className="space-y-2">
-        {items.map((entry) => (
-          <MangaListRow
-            key={entry.mangaId}
-            entry={entry}
-            selectMode={selectMode}
-            selected={picked.has(entry.mangaId)}
-            onToggleSelect={() => togglePicked(entry.mangaId)}
-            onOpen={() => setSelectedId(entry.mangaId)}
-            onRemove={() => void removeMangaEntry(entry.mangaId).then(refresh)}
-          />
-        ))}
-      </div>
-    );
-
   return (
     <>
-      <MangaToolbar
-        query={query}
-        onQuery={setQuery}
-        filter={filter}
-        counts={counts}
-        onFilter={changeFilter}
-        grouping={grouping}
-        onGrouping={changeGrouping}
-        layout={layout}
-        onLayout={changeLayout}
-        sort={sort}
-        onSort={changeSort}
+      <LibraryMangaTab
+        tabs={tabs}
+        bar={bar}
+        entries={entries}
+        display={display}
+        classifying={classifying}
+        downloading={downloading}
+        onRead={(mangaId, volume) => void read(mangaId, volume)}
+        onOpen={setSelectedId}
+        onRemove={(mangaId) => void removeMangaEntry(mangaId).then(refresh)}
         onImport={() => void pickFiles()}
       />
-
-      <AnimatePresence>
-        {grouping === "category" && (
-          <LibraryCustomBar
-            categoryCount={categories.config.categories.length}
-            selectMode={selectMode}
-            onCreate={() => setNaming({ mode: "create", withSelection: false })}
-            onToggleSelect={() => (selectMode ? exitSelect() : setSelectMode(true))}
-          />
-        )}
-      </AnimatePresence>
-
-      {visible.length === 0 ? (
-        <p className="py-16 text-center text-sm text-zinc-500">Aucun manga ne correspond.</p>
-      ) : (
-        <MangaBlocks
-          blocks={blocks}
-          blockMenu={(block) => {
-            if (block.key === UNCLASSIFIED) return null;
-            const index = categories.config.categories.findIndex((c) => c.id === block.key);
-            return (
-              <LibraryCategoryMenu
-                onRename={() =>
-                  setNaming({ mode: "rename", id: block.key, name: block.label ?? "" })
-                }
-                onDelete={() => categories.remove(block.key)}
-                onMoveUp={() => categories.move(block.key, -1)}
-                onMoveDown={() => categories.move(block.key, 1)}
-                canMoveUp={index > 0}
-                canMoveDown={index < categories.config.categories.length - 1}
-              />
-            );
-          }}
-        >
-          {renderItems}
-        </MangaBlocks>
-      )}
-
-      <AnimatePresence>
-        {selectMode && (
-          <MangaSelectionBar
-            count={picked.size}
-            categories={categories.config.categories}
-            onClassify={classify}
-            onCreateCategoryWithSelection={() => setNaming({ mode: "create", withSelection: true })}
-            onCancel={exitSelect}
-          />
-        )}
-
-        {naming && (
-          <LibraryListNameModal
-            title={naming.mode === "create" ? "Nouvelle catégorie" : "Renommer la catégorie"}
-            initialName={naming.mode === "rename" ? naming.name : ""}
-            confirmLabel={naming.mode === "create" ? "Créer" : "Renommer"}
-            onConfirm={(name) => {
-              if (naming.mode === "rename") categories.rename(naming.id, name);
-              else {
-                categories.create(name, naming.withSelection ? [...picked] : []);
-                if (naming.withSelection) exitSelect();
-              }
-              setNaming(null);
-            }}
-            onClose={() => setNaming(null)}
-          />
-        )}
-      </AnimatePresence>
 
       <AnimatePresence>
         {selected && (

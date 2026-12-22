@@ -2,14 +2,8 @@ import { ToolbarTip } from "@/components/library/ToolbarTip";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { LibraryCounts } from "@/lib/library";
 import type { LibraryFilter, LibraryLayout } from "@/lib/libraryPrefs";
-import { CheckSquare, LayoutGrid, List, Search } from "lucide-react";
+import { LayoutGrid, List, Search } from "lucide-react";
 import type { ReactNode, Ref } from "react";
-
-const FILTERS: { id: LibraryFilter; label: string }[] = [
-  { id: "all", label: "Tout" },
-  { id: "todo", label: "À voir" },
-  { id: "done", label: "Vu" },
-];
 
 interface LibraryToolbarProps {
   /** Bascule films et séries / mangas, en tête de barre. */
@@ -17,16 +11,17 @@ interface LibraryToolbarProps {
   barRef: Ref<HTMLDivElement>;
   top: number;
   stuck: boolean;
+  placeholder: string;
   query: string;
   onQueryChange: (query: string) => void;
+  filters: { id: LibraryFilter; label: string }[];
   filter: LibraryFilter;
   counts: LibraryCounts;
   onFilterChange: (filter: LibraryFilter) => void;
   layout: LibraryLayout;
   onLayoutChange: (layout: LibraryLayout) => void;
-  selectMode: boolean;
-  onToggleSelect: () => void;
-  displayMenu: ReactNode;
+  /** Boutons propres à l'onglet : sélection, import, menu Affichage. */
+  children: ReactNode;
 }
 
 // Recherche + filtres : collés sous le header, pour rester à portée sans
@@ -40,20 +35,21 @@ export function LibraryToolbar({
   barRef,
   top,
   stuck,
+  placeholder,
   query,
   onQueryChange,
+  filters,
   filter,
   counts,
   onFilterChange,
   layout,
   onLayoutChange,
-  selectMode,
-  onToggleSelect,
-  displayMenu,
+  children,
 }: LibraryToolbarProps) {
   return (
     <div
       ref={barRef}
+      data-tab-view="bar"
       style={{ top }}
       className={`sticky z-20 -mx-3 mb-4 rounded-2xl border p-3 transition-[background-color,border-color,box-shadow] duration-200 ${
         stuck
@@ -71,13 +67,13 @@ export function LibraryToolbar({
               type="text"
               value={query}
               onChange={(e) => onQueryChange(e.target.value)}
-              placeholder="Rechercher un titre..."
+              placeholder={placeholder}
               className="h-9 w-full rounded-full border border-black/10 bg-white/70 pr-3 pl-9 text-sm text-zinc-900 outline-none placeholder:text-zinc-500 focus:border-indigo-400 dark:border-white/10 dark:bg-zinc-900/60 dark:text-white dark:placeholder:text-zinc-400"
             />
           </div>
 
           <div className="flex flex-none items-center rounded-full bg-black/5 p-0.5 dark:bg-white/10">
-            {FILTERS.map((f) => (
+            {filters.map((f) => (
               <button
                 key={f.id}
                 onClick={() => onFilterChange(f.id)}
@@ -93,24 +89,7 @@ export function LibraryToolbar({
             ))}
           </div>
 
-          {layout === "grid" && (
-            <ToolbarTip label="Sélection multiple" hint="Cocher plusieurs titres à la fois">
-              <button
-                onClick={onToggleSelect}
-                aria-label="Sélection multiple"
-                aria-pressed={selectMode}
-                className={`flex h-9 w-9 flex-none items-center justify-center rounded-full transition-colors ${
-                  selectMode
-                    ? "bg-indigo-600 text-white"
-                    : "bg-black/5 text-zinc-600 hover:bg-black/10 dark:bg-white/10 dark:text-zinc-300 dark:hover:bg-white/15"
-                }`}
-              >
-                <CheckSquare className="h-4 w-4" />
-              </button>
-            </ToolbarTip>
-          )}
-
-          {displayMenu}
+          {children}
 
           <div className="flex flex-none items-center rounded-full bg-black/5 p-0.5 dark:bg-white/10">
             {(

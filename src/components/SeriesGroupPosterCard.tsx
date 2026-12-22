@@ -66,7 +66,10 @@ export const SeriesGroupPosterCard = memo(function SeriesGroupPosterCard({
     >
       <div className="relative aspect-[2/3]">
         {group.tmdb.posterPath && (
-          <PosterStack posterPath={group.tmdb.posterPath} seasons={seasons} />
+          <PosterStack
+            src={`https://image.tmdb.org/t/p/w342${group.tmdb.posterPath}`}
+            count={seasons}
+          />
         )}
         <div
           className={`relative h-full overflow-hidden rounded-xl ring-2 transition-[box-shadow,ring-color] duration-200 ${

@@ -5,10 +5,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
  *
  * - `offset` : hauteur mesurée de l'en-tête (plus `gap`), à passer en `top` de
  *   la barre. Mesurée plutôt que codée en dur (padding responsive, zoom).
+ * - `view` : vue affichée, dont dépend la barre ; son changement relance la mesure.
  * - `stuck` : vrai quand la barre a rejoint l'en-tête, pour ne donner le fond
  *   translucide qu'à ce moment-là.
  */
-export function useStickyBar<H extends HTMLElement, B extends HTMLElement>(gap = 0) {
+export function useStickyBar<H extends HTMLElement, B extends HTMLElement>(gap = 0, view?: string) {
   const headerRef = useRef<H>(null);
   const barRef = useRef<B>(null);
   const [offset, setOffset] = useState(0);
@@ -28,13 +29,18 @@ export function useStickyBar<H extends HTMLElement, B extends HTMLElement>(gap =
 
   useEffect(() => {
     const header = headerRef.current;
-    const bar = barRef.current;
-    if (!header || !bar) return;
+    if (!header) return;
     // Comparaison des positions réelles plutôt que du seuil en pixels : une
     // transformation sur un parent (animation d'entrée de page) décale les deux
     // éléments de la même façon et ne fausse donc pas le test.
-    const check = () =>
-      setStuck(bar.getBoundingClientRect().top <= header.getBoundingClientRect().bottom + gap + 1);
+    // Barre relue à chaque fois : elle change avec l'onglet affiché.
+    const check = () => {
+      const bar = barRef.current;
+      setStuck(
+        bar !== null &&
+          bar.getBoundingClientRect().top <= header.getBoundingClientRect().bottom + gap + 1,
+      );
+    };
     check();
     window.addEventListener("scroll", check, { passive: true });
     window.addEventListener("resize", check);
@@ -42,7 +48,7 @@ export function useStickyBar<H extends HTMLElement, B extends HTMLElement>(gap =
       window.removeEventListener("scroll", check);
       window.removeEventListener("resize", check);
     };
-  }, [offset, gap]);
+  }, [offset, gap, view]);
 
   return { headerRef, barRef, offset, stuck };
 }

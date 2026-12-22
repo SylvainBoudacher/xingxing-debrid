@@ -1,3 +1,4 @@
+import { isStarted } from "@/lib/mangaHero";
 import { TitleTopBar } from "@/components/libraryTitle/TitleTopBar";
 import { MangaPendingNote } from "@/components/mangaTitle/MangaPendingNote";
 import { MangaShelfBar } from "@/components/mangaTitle/MangaShelfBar";
@@ -77,7 +78,7 @@ export function MangaTitlePage({
   const [solid, setSolid] = useState(false);
 
   const next = nextVolume(entry);
-  const started = entry.volumes.some((v) => v.read || v.lastPage !== undefined);
+  const started = isStarted(entry);
   const downloadable = (volumes: MangaVolume[]) =>
     volumes.filter((v) => !v.localPath && v.source !== "local");
   const selectedVolumes = entry.volumes.filter((v) => selected.has(volumeKey(v)));

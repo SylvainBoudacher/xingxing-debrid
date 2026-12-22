@@ -1,5 +1,3 @@
-import type { LibraryEntry } from "@/lib/library";
-import { parseCardKey } from "@/lib/libraryTitle";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useEffectEvent, useState } from "react";
 
@@ -9,23 +7,16 @@ const ENTER_MS = 120;
 const LEAVE_MS = 500;
 
 interface LibraryAmbienceProps {
-  entries: LibraryEntry[];
+  /** Petite jaquette de la carte survolée, d'après son data-title-key. */
+  posterOf: (key: string) => string | null;
   /** Jaquette du titre mis en avant, qui teinte la page au repos. */
-  posterPath: string | null;
-}
-
-function posterOf(entries: LibraryEntry[], key: string): string | null {
-  const { hash, groupId } = parseCardKey(key);
-  const entry = entries.find((e) =>
-    hash !== null ? e.infoHash === hash : e.tmdb?.mediaType === "tv" && e.tmdb.id === groupId,
-  );
-  return entry?.tmdb?.posterPath ?? null;
+  poster: string | null;
 }
 
 /** Fond de la page aux couleurs du titre survolé, sinon du titre mis en avant. */
-export function LibraryAmbience({ entries, posterPath }: LibraryAmbienceProps) {
+export function LibraryAmbience({ posterOf, poster }: LibraryAmbienceProps) {
   const [hovered, setHovered] = useState<string | null>(null);
-  const resolve = useEffectEvent((key: string) => posterOf(entries, key));
+  const resolve = useEffectEvent(posterOf);
 
   // Écoute sur le document et état local : survoler une carte ne re-rend que
   // ce fond, pas la bibliothèque.
@@ -47,13 +38,13 @@ export function LibraryAmbience({ entries, posterPath }: LibraryAmbienceProps) {
     };
   }, []);
 
-  const path = hovered ?? posterPath;
+  const src = hovered ?? poster;
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden">
       <AnimatePresence initial={false}>
-        {path && (
+        {src && (
           <motion.div
-            key={path}
+            key={src}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -63,7 +54,7 @@ export function LibraryAmbience({ entries, posterPath }: LibraryAmbienceProps) {
             {/* Floutée en tout petit puis agrandie : un flou plein écran coûte
             trop cher à WebKit pendant le fondu. */}
             <img
-              src={`https://image.tmdb.org/t/p/w92${path}`}
+              src={src}
               alt=""
               className="absolute -top-[10%] -left-[10%] h-[15%] w-[15%] origin-top-left scale-[8] object-cover opacity-40 blur-[8px] saturate-200 dark:opacity-60"
             />

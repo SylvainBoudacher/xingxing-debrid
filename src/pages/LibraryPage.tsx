@@ -20,6 +20,10 @@ import { applyGenres, dropEntry, replaceEntry } from "@/lib/libraryActions";
 import { countSelected, selectedItemHashes } from "@/lib/libraryView";
 import { toggleLike } from "@/lib/likes";
 import { hasMangaReadRequest, subscribeMangaRead } from "@/lib/mangaReadRequest";
+import { loadMangaCategories } from "@/lib/mangaCategories";
+import { prefetchMangaLibrary } from "@/lib/mangaLibrary";
+import { loadMangaPrefs } from "@/lib/mangaPrefs";
+import { switchTab } from "@/lib/tabTransition";
 import { ownedTmdbKeys } from "@/lib/recommendations";
 import type { TmdbItem } from "@/lib/tmdbItem";
 import { useAppPrefs } from "@/lib/useAppPrefs";
@@ -114,13 +118,20 @@ export function LibraryPage({
   // Masqué dès qu'une recherche, un filtre ou un genre est actif : on cherche
   // alors autre chose, et les résultats remontent en haut de la page.
   const browsing = !query && display.prefs.filter === "all" && display.genreFilter.size === 0;
-  const heroTarget = tab === "media" && browsing ? hero.active : null;
+  const heroTarget = browsing ? hero.active : null;
   const heroCollapsed = display.prefs.resumeCollapsed;
   const magnets = useLibraryDebrid(entries, initialAllDebridKey);
   const debrid = useDebridActions(getAllDebridKey);
   // Les genres alimentent le filtre comme le regroupement : ceux qui manquent
   // sont récupérés une fois puis écrits dans la bibliothèque.
   useLibraryGenres(entries, initialTmdbKey, true, applyGenres);
+  // Onglet Mangas prêt avant d'y passer : sinon il s'afficherait vide le temps
+  // de lire le store, en pleine transition.
+  useEffect(() => {
+    void prefetchMangaLibrary();
+    void loadMangaPrefs();
+    void loadMangaCategories();
+  }, []);
   // Flushe l'écriture en attente quand on quitte la page.
   useEffect(() => flushLibrary, []);
 
@@ -131,7 +142,7 @@ export function LibraryPage({
     barRef,
     offset: barTop,
     stuck: barStuck,
-  } = useStickyBar<HTMLDivElement, HTMLDivElement>(8);
+  } = useStickyBar<HTMLDivElement, HTMLDivElement>(8, tab);
 
   const [matching, setMatching] = useState<TmdbMatchTarget | null>(null);
   // Fiche C411 ouverte par-dessus une série : recherche d'épisodes manquants.
@@ -214,12 +225,18 @@ export function LibraryPage({
       : undefined,
   };
 
-  const tabs = <LibraryTabs tab={tab} onSwitch={setTab} />;
+  const bar = { ref: barRef, top: barTop, stuck: barStuck };
+  const tabs = (
+    <LibraryTabs
+      tab={tab}
+      onSwitch={(next) => switchTab(next === "manga" ? "next" : "previous", () => setTab(next))}
+    />
+  );
 
   return (
     <main className="relative flex min-h-screen flex-col bg-[#f4f6fc] bg-[radial-gradient(ellipse_70%_45%_at_50%_20%,_#d7e0fb_0%,_#edf1fa_45%,_#fafbfe_75%)] dark:bg-black dark:bg-[radial-gradient(ellipse_70%_45%_at_50%_20%,_#0c1d56_0%,_#04091a_45%,_#000000_75%)]">
       {/* Hors du bloc qui recule : une transformation y casserait le fond fixe. */}
-      {tab === "media" && <LibraryAmbience entries={entries} posterPath={hero.posterPath} />}
+      {tab === "media" && <LibraryAmbience posterOf={hero.posterOf} poster={hero.poster} />}
 
       {/* Recul façon modale iOS sous la fiche, centré sur la partie visible de
       la page. Le survol d'une carte précharge sa fiche. */}
@@ -252,51 +269,50 @@ export function LibraryPage({
           }
         />
 
-        <div inert={titleSubject !== null}>
-          <AnimatePresence initial={false}>
-            {heroTarget && !heroCollapsed && (
-              <LibraryHero
-                key="hero"
-                hero={hero}
-                active={heroTarget}
-                controls={controls}
-                onOpen={openTitle}
-                onCollapse={() => display.change("resumeCollapsed", true)}
-                tmdbKey={tmdbKey}
+        {tab === "media" && (
+          <div inert={titleSubject !== null}>
+            <AnimatePresence initial={false}>
+              {heroTarget && !heroCollapsed && (
+                <LibraryHero
+                  key="hero"
+                  hero={hero}
+                  active={heroTarget}
+                  controls={controls}
+                  onOpen={openTitle}
+                  onCollapse={() => display.change("resumeCollapsed", true)}
+                  tmdbKey={tmdbKey}
+                />
+              )}
+            </AnimatePresence>
+          </div>
+        )}
+
+        {tab === "manga" ? (
+          <LibraryMangaSection
+            tabs={tabs}
+            bar={bar}
+            getC411Key={getC411Key}
+            getAllDebridKey={getAllDebridKey}
+            initialMangaId={pendingMangaId}
+            onInitialConsumed={() => setPendingMangaId(null)}
+            onDiscover={() => onNavigate("manga")}
+            onBusyChange={setMangaBusy}
+          />
+        ) : (
+          <div
+            inert={titleSubject !== null}
+            className="relative mx-auto w-full max-w-5xl flex-1 px-6 pt-6 pb-10 sm:px-8"
+          >
+            {heroTarget && heroCollapsed && (
+              <LibraryHeroToggle
+                kind={heroTarget.kind}
+                count={hero.targets.length}
+                onExpand={() => display.change("resumeCollapsed", false)}
               />
             )}
-          </AnimatePresence>
-        </div>
-
-        <div
-          inert={titleSubject !== null}
-          className="mx-auto w-full max-w-5xl flex-1 relative px-6 pt-6 pb-10 sm:px-8"
-        >
-          {tab === "manga" && <div className="mb-4 flex justify-center">{tabs}</div>}
-
-          {heroTarget && heroCollapsed && (
-            <LibraryHeroToggle
-              kind={heroTarget.kind}
-              count={hero.targets.length}
-              onExpand={() => display.change("resumeCollapsed", false)}
-            />
-          )}
-
-          {tab === "manga" && (
-            <LibraryMangaSection
-              getC411Key={getC411Key}
-              getAllDebridKey={getAllDebridKey}
-              initialMangaId={pendingMangaId}
-              onInitialConsumed={() => setPendingMangaId(null)}
-              onDiscover={() => onNavigate("manga")}
-              onBusyChange={setMangaBusy}
-            />
-          )}
-
-          {tab === "media" && (
             <LibraryMediaTab
               tabs={tabs}
-              bar={{ ref: barRef, top: barTop, stuck: barStuck }}
+              bar={bar}
               view={view}
               query={query}
               onQueryChange={setQuery}
@@ -306,8 +322,8 @@ export function LibraryPage({
               controls={controls}
               onNavigate={onNavigate}
             />
-          )}
-        </div>
+          </div>
+        )}
       </motion.div>
 
       <motion.div

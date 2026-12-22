@@ -15,7 +15,8 @@ export function LibraryTabs({ tab, onSwitch }: LibraryTabsProps) {
       {(["media", "manga"] as const).map((t) => (
         <button
           key={t}
-          onClick={() => onSwitch(t)}
+          onClick={() => t !== tab && onSwitch(t)}
+          data-tab-view={tab === t ? "pill" : undefined}
           className={`flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
             tab === t
               ? "bg-indigo-600 text-white"
