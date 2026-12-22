@@ -73,6 +73,14 @@ import {
 import { isChristmasDuck, randomChristmasDuck } from "./christmas/christmasDucks";
 import { drawChristmasBack, drawChristmasFront } from "./christmas/christmasEffects";
 import { drawSantaGifts, drawSantaHalo, drawSantaStars } from "./santaEffect";
+import {
+  drawBigGift,
+  GIFT_END_MS,
+  GIFT_REVEAL_MS,
+  giftBox,
+  giftPush,
+  overGift,
+} from "./winter/bigGift";
 import { drawFloe } from "./winter/floe";
 import { drawStallSnow } from "./winter/props";
 import {
@@ -86,7 +94,13 @@ import { drawSlot, overSlot } from "./slotIcon";
 import { getSlotState, slotReadyNow } from "@/lib/slotMachine";
 import { dexStatusOf, loadPityState, syncDexWithCollection } from "@/lib/duckDex";
 import { rollPoolDuck } from "@/game/poolDuck";
-import { claimableRewards, refreshClaimableRewards } from "@/lib/duckRewardStatus";
+import { claimReward } from "@/lib/claimReward";
+import { SANTA_REWARD } from "@/lib/duckRewards";
+import {
+  claimableRewards,
+  refreshClaimableRewards,
+  santaGiftWaiting,
+} from "@/lib/duckRewardStatus";
 import {
   drawSuckGuide,
   drawSuckPulses,
@@ -194,6 +208,10 @@ function holdsParadeCentre(d: Duck) {
 const pool: Duck[] = [];
 const bounds = { w: 0, h: 0 };
 let spawnTimer: number | null = null;
+
+// Gros cadeau du Canard Père Noël : instant du clic, puis sortie du canard.
+let giftOpenedAt: number | null = null;
+let giftRevealed = false;
 
 // Passive props that live alongside the ducks at module scope so they persist
 // across remounts: lily pads (bumped around) and the tennis-ball cannon.
@@ -532,6 +550,44 @@ export function PixelPool({
       return !!t?.closest("button, a, input, textarea, select, [role='button'], [role='menuitem']");
     }
 
+    // Le cadeau s'ouvre pour de bon : ni à travers une fenêtre, ni à travers le
+    // contenu de la page Découverte.
+    function onGift(e: PointerEvent): boolean {
+      if (!santaGiftWaiting() || giftOpenedAt !== null) return false;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest(".fixed, [role='dialog']")) return false;
+      if (t?.closest("[data-pool-backdrop]") && !t.hasAttribute("data-pool-backdrop")) return false;
+      return overGift(e.clientX, e.clientY, w, h);
+    }
+
+    function openGift() {
+      giftOpenedAt = performance.now();
+      giftRevealed = false;
+      claimReward(SANTA_REWARD).catch(() => {
+        giftOpenedAt = null;
+        toast.error("Impossible d'ouvrir le cadeau. Réessaie dans un instant.");
+      });
+    }
+
+    function revealSanta() {
+      giftRevealed = true;
+      const { x, y, size } = giftBox(w, h);
+      const { id, name, scale } = SANTA_REWARD;
+      spawnSplash(x, y, 160);
+      toast.success(SANTA_REWARD.claimToast);
+      if (pool.some((d) => d.id === id)) return;
+      enterPool(SANTA_REWARD.variant(), scale, {
+        id,
+        name,
+        saved: true,
+        x,
+        y: y - size * 0.35,
+        vx: -14,
+        vy: -46,
+        entering: false,
+      });
+    }
+
     function setHint(label: string, e?: PointerEvent) {
       const el = hintRef.current;
       if (!el) return;
@@ -559,6 +615,7 @@ export function PixelPool({
       if (overDex(x, y, h)) return "Ouvrir le Canardex";
       if (overSlot(x, y, h)) return "Machine à sous";
       if (duckAt(x, y)) return "";
+      if (onGift(e)) return "Ouvrir le cadeau";
       if (overShop(x, y)) return "Collection de canards";
       return "";
     }
@@ -576,6 +633,7 @@ export function PixelPool({
       if (overDex(e.clientX, e.clientY, h)) return setCursor("pointer");
       if (overSlot(e.clientX, e.clientY, h)) return setCursor("pointer");
       if (duckAt(e.clientX, e.clientY)) return setCursor("grab");
+      if (onGift(e)) return setCursor("pointer");
       if (overShop(e.clientX, e.clientY)) return setCursor("pointer");
       setCursor("");
     }
@@ -690,6 +748,12 @@ export function PixelPool({
         // clicking the shop (without a duck) opens the collection panel
         if (overShop(e.clientX, e.clientY)) {
           emitShopOpen();
+          e.preventDefault();
+          return;
+        }
+        if (e.button === 0 && onGift(e)) {
+          openGift();
+          updateHoverCursor(e);
           e.preventDefault();
           return;
         }
@@ -2171,12 +2235,30 @@ export function PixelPool({
       }
       updateLilyPads(livePads, dt);
 
+      // gros cadeau : il repousse les canards, puis libère le Père Noël
+      const giftAge = giftOpenedAt === null ? null : now - giftOpenedAt;
+      if (giftAge !== null && giftAge >= GIFT_REVEAL_MS && !giftRevealed) revealSanta();
+      if (giftAge !== null && giftAge >= GIFT_END_MS && !santaGiftWaiting()) giftOpenedAt = null;
+      const giftVisible = giftOpenedAt !== null || santaGiftWaiting();
+      if (giftVisible && giftAge === null) {
+        for (const d of pool) {
+          if (d === dragging || leaving(d) || d.inShop || d.parade) continue;
+          const push = giftPush(d.x, d.y, DUCK_BASE * d.scale * 0.32, w, h);
+          if (!push) continue;
+          d.x += push.nx * push.depth;
+          d.y += push.ny * push.depth;
+          d.vx += push.nx * 9;
+          d.vy += push.ny * 9;
+        }
+      }
+
       updateSplashes(dt);
       updateWakes(dt);
       pool.sort((a, c) => a.y - c.y);
       drawWakes(dark);
       const drawPad = winter ? drawFloe : drawLilyPad;
       for (const p of livePads) drawPad(ctx, p, now, dark);
+      if (giftVisible) drawBigGift(ctx, w, h, now, giftAge);
       // ducks and the boat share the same painter's order (sorted by y)
       let boatDrawn = boatWarp !== null; // warp animation draws on top instead
       for (const d of pool) {

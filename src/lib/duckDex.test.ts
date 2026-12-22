@@ -59,6 +59,7 @@ import {
   COLOR_REWARDS,
   familyRewardAt,
   GIFT_REWARDS,
+  isClaimableInDex,
   isRewardOffered,
   REWARDS,
   rewardProgress,
@@ -347,6 +348,20 @@ describe("rewards", () => {
         CASINO_REWARDS.length +
         GIFT_REWARDS.length,
     ).toBe(REWARDS.length);
+  });
+
+  it("leaves the Santa duck to the pool gift", () => {
+    const p = {
+      species: 0,
+      shiny: 0,
+      familiesCommon: 0,
+      familiesUncommon: 0,
+      familiesRare: 0,
+      casinoJackpot: 0,
+    };
+    expect(GIFT_REWARDS.filter((r) => isClaimableInDex(r, false, p)).map((r) => r.id)).toEqual([
+      "canardex-coincoin",
+    ]);
   });
 
   it("offers the Santa duck during the Christmas season only", () => {

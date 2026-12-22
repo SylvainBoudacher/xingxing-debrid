@@ -40,6 +40,8 @@ export function DuckRewardCard({
       </p>
       {claimed ? (
         <p className="text-[10px] text-zinc-400 dark:text-zinc-500">Obtenu</p>
+      ) : reward.inPool ? (
+        <p className="text-[10px] text-zinc-400 dark:text-zinc-500">Dans la piscine</p>
       ) : unlocked ? (
         <Button size="sm" className="h-6 px-2 text-[10px]" onClick={() => onClaim(reward)}>
           Réclamer

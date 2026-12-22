@@ -11,7 +11,6 @@ import {
   debugResetDex,
   getShinyDex,
   isClaimed,
-  markClaimed,
   syncDexWithCollection,
   type DexEntries,
   type ShinyEntries,
@@ -21,19 +20,19 @@ import {
   COLLECTION_REWARDS,
   COLOR_REWARDS,
   GIFT_REWARDS,
+  isClaimableInDex,
   isRewardOffered,
   REWARDS,
-  rewardProgress,
   type DexProgress,
   type DuckReward,
 } from "@/lib/duckRewards";
+import { claimReward } from "@/lib/claimReward";
 import { refreshClaimableRewards } from "@/lib/duckRewardStatus";
 import { getSlotState } from "@/lib/slotMachine";
 import { smoothScrollTo } from "@/lib/smoothScroll";
 import { DuckDexDevMenu } from "./DuckDexDevMenu";
 import { DuckRewardBanner } from "./DuckRewardBanner";
 import { DuckRewardSection } from "./DuckRewardSection";
-import { upsertSavedDuck } from "@/lib/savedDucks";
 import type { Rarity } from "./duckRandom";
 import { SPECIES } from "./duckSpecies";
 import { DuckDexChristmas } from "./DuckDexChristmas";
@@ -47,17 +46,6 @@ const SECTIONS: Array<{ rarity: Rarity; label: string }> = [
   { rarity: "legendary", label: "Légendaires" },
   { rarity: "mythic", label: "Mythique" },
 ];
-
-// hors du composant: Date.now() ne doit pas être appelé pendant un rendu
-function rewardDuck(reward: DuckReward) {
-  return {
-    id: reward.id,
-    name: reward.name,
-    variant: reward.variant(),
-    scale: reward.scale,
-    savedAt: Date.now(),
-  };
-}
 
 // Canardex overlay, toggled by the pixel-art pokedex drawn on the pool canvas.
 // Discoveries are synced from the saved collection every time the panel opens,
@@ -108,12 +96,9 @@ export function DuckDex() {
   }, [open]);
 
   async function claim(reward: DuckReward) {
-    const duck = rewardDuck(reward);
-    await upsertSavedDuck(duck);
+    const duck = await claimReward(reward);
     injectDuck({ id: duck.id, name: duck.name, variant: duck.variant, scale: duck.scale });
-    await markClaimed(reward.storeKey);
     setClaimed((prev) => ({ ...prev, [reward.id]: true }));
-    await refreshClaimableRewards();
     toast.success(reward.claimToast);
   }
 
@@ -158,11 +143,7 @@ export function DuckDex() {
     casinoJackpot: jackpotWon ? 1 : 0,
   };
   const complete = discovered === SPECIES.length;
-  const pending = REWARDS.filter((r) => {
-    if (claimed[r.id] || !isRewardOffered(r)) return false;
-    const { done, total } = rewardProgress(r, progress);
-    return done >= total;
-  });
+  const pending = REWARDS.filter((r) => isClaimableInDex(r, claimed[r.id], progress));
 
   function seeReward(id: string) {
     const list = listRef.current;
