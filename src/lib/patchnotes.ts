@@ -55,7 +55,7 @@ export const PATCH_NOTES: PatchNote[] = [
     version: "1.8.0",
     date: "22 décembre 2026",
     intro:
-      "La 1.8.0 fête Noël : la piscine passe en hiver, un canard cadeau vous attend et les films de Noël sont à portée de clic. Elle corrige aussi des pertes de données dans la bibliothèque et les likes.",
+      "La 1.8.0 fête Noël : la piscine passe en hiver, un canard cadeau vous attend, quatre nouveaux canards sont à attraper et les films de Noël sont à portée de clic. Elle corrige aussi des pertes de données dans la bibliothèque et les likes.",
     introImage: {
       src: noelV180Img,
       caption: "La piscine en hiver et le Canard Père Noël",
@@ -66,9 +66,16 @@ export const PATCH_NOTES: PatchNote[] = [
         items: [
           "La piscine se couvre de neige : berges, plaques de glace que les canards poussent, guirlande, sapin, et une aurore boréale en mode sombre.",
           "Un gros cadeau flotte au milieu de la piscine : cliquez dessus pour l'ouvrir. Le canard qu'il contient reste à vous toute l'année.",
-          "Quatre canards de Noël passent dans la piscine pendant les fêtes : attrapez-les pour remplir leur section du Canardex.",
           "Nouvelle source « Noël » dans Découverte > Films, et vivier « Films de Noël » dans la roulette.",
           "Le décor se coupe dans Paramètres > Summer et canards.",
+        ],
+      },
+      {
+        title: "Quatre nouveaux canards à attraper",
+        items: [
+          "Quatre canards de Noël, chacun avec son costume et son animation, passent dans la piscine pendant les fêtes.",
+          "Attrapez-les et déposez-les dans la boutique pour les garder : ils restent dans votre collection après les fêtes.",
+          "Ils ont leur propre section « Noël » dans le Canardex, sans changer le total des espèces à découvrir.",
         ],
       },
       {
