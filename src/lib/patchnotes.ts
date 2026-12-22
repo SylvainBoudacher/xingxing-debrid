@@ -1,4 +1,6 @@
 import noelV180Img from "@/assets/patchnote/v1.8.0/noel.webp";
+import bibliothequeV180Img from "@/assets/patchnote/v1.8.0/bibliotheque.webp";
+import bibliothequeMangaV180Img from "@/assets/patchnote/v1.8.0/bibliotheque-manga.webp";
 import canardsMysteresV180Img from "@/assets/patchnote/v1.8.0/canards-mysteres.webp";
 import radarV177Img from "@/assets/patchnote/v1.7.7/radar.webp";
 import newCanardV173Img from "@/assets/patchnote/v1.7.3/newCanard.webp";
@@ -56,7 +58,7 @@ export const PATCH_NOTES: PatchNote[] = [
     version: "1.8.0",
     date: "22 décembre 2026",
     intro:
-      "La 1.8.0 fête Noël : la piscine passe en hiver, un canard cadeau vous attend, quatre nouveaux canards sont à attraper et les films de Noël sont à portée de clic. Elle corrige aussi des pertes de données dans la bibliothèque et les likes.",
+      "La 1.8.0 fête Noël : la piscine passe en hiver, un canard cadeau vous attend, quatre nouveaux canards sont à attraper et les films de Noël sont à portée de clic. La bibliothèque fait aussi peau neuve, côté films et séries comme côté mangas. Cette version corrige aussi des pertes de données dans la bibliothèque et les likes.",
     introImage: {
       src: noelV180Img,
       caption: "La piscine en hiver et le Canard Père Noël",
@@ -79,6 +81,20 @@ export const PATCH_NOTES: PatchNote[] = [
           "Ils ont leur propre section « Noël » dans le Canardex, sans changer le total des espèces à découvrir.",
         ],
         images: [{ src: canardsMysteresV180Img, caption: "Qui se cache dans la piscine ?" }],
+      },
+      {
+        title: "Une bibliothèque toute neuve",
+        items: [
+          "Votre épisode ou votre tome en cours s'affiche en grand en haut de la page, avec un bouton pour reprendre. Une flèche permet de le replier.",
+          "Le fond de la page prend les couleurs du titre mis en avant, puis de la jaquette que vous survolez.",
+          "Le titre et votre avancement s'affichent sous chaque jaquette, et les séries de plusieurs saisons forment une pile.",
+          "Recherche, filtres et affichage tiennent sur une seule ligne. Le tri, le regroupement et les genres sont réunis dans un menu plus clair.",
+          "L'onglet Mangas profite du même design, et le passage d'un onglet à l'autre est animé.",
+        ],
+        images: [
+          { src: bibliothequeV180Img, caption: "La nouvelle bibliothèque" },
+          { src: bibliothequeMangaV180Img, caption: "Le même design pour les mangas" },
+        ],
       },
       {
         title: "Bibliothèque, likes et réglages",

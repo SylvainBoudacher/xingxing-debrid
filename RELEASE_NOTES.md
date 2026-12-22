@@ -1,4 +1,4 @@
 - Noël : la piscine passe en hiver, avec un gros cadeau à ouvrir et quatre nouveaux canards à attraper
+- Bibliothèque : nouveau design pour les films, séries et mangas, avec votre lecture en cours en grand
 - Films de Noël dans Découverte et dans la roulette
-- Bibliothèque et likes : des ajouts récents pouvaient disparaître, c'est corrigé
-- Les jaquettes de mangas s'affichent à nouveau
+- Corrigé : des ajouts récents et des likes pouvaient disparaître, et les jaquettes de mangas ne s'affichaient plus
