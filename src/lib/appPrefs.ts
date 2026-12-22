@@ -17,6 +17,8 @@ export interface AppPrefs {
   confirmDelete: boolean;
   /** Marquer comme vu au lancement dans VLC */
   autoWatchOnPlay: boolean;
+  /** Décor d'hiver de la piscine pendant la saison de Noël */
+  christmasDecor: boolean;
 }
 
 const DEFAULTS: AppPrefs = {
@@ -29,6 +31,7 @@ const DEFAULTS: AppPrefs = {
   skipNfoDownload: true,
   confirmDelete: true,
   autoWatchOnPlay: true,
+  christmasDecor: true,
 };
 
 const KEYS: Record<keyof AppPrefs, string> = {
@@ -41,6 +44,7 @@ const KEYS: Record<keyof AppPrefs, string> = {
   skipNfoDownload: "skip_nfo_download",
   confirmDelete: "confirm_delete",
   autoWatchOnPlay: "auto_watch_on_play",
+  christmasDecor: "christmas_decor",
 };
 
 const store = new LazyStore("settings.json", { defaults: {}, autoSave: false });

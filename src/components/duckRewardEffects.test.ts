@@ -16,6 +16,7 @@ import {
   type EffectFrame,
 } from "./duckRewardEffects";
 import { isRadialEffect, rewardPreviewLayout } from "./duckRewardLayout";
+import { drawSantaHalo, drawSantaStars } from "./santaEffect";
 import { REWARDS } from "@/lib/duckRewards";
 import type { Effect } from "./duckTypes";
 
@@ -108,6 +109,7 @@ const DRAW: Partial<Record<Effect, Array<(f: EffectFrame) => void>>> = {
   godly: [drawGodlyAura, drawGodlyBolts],
   croupier: [drawCroupierNeon, drawCroupierChips, drawCroupierSign],
   birthday: [drawHatConfetti, drawBirthdayFireworks],
+  santa: [drawSantaHalo, drawSantaStars],
 };
 
 // Les effets bouclent lentement (le phénix renaît sur ~20s, le paon ouvre sa
@@ -169,7 +171,7 @@ describe("effets des canards de récompense", () => {
   // la vignette, qui est cinq fois plus petite.
   // le paon est exclu: ses ocelles ont un rayon plancher, sa roue n'est donc
   // pas strictement proportionnelle en très petit
-  it.each(["nova", "godly", "phoenix", "chameleon", "croupier", "birthday"] as const)(
+  it.each(["nova", "godly", "phoenix", "chameleon", "croupier", "birthday", "santa"] as const)(
     "met l'effet %s à l'échelle du canard",
     (effect) => {
       // gros écart d'échelle: une constante restée en pixels fixes se voit dans

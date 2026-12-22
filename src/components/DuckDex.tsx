@@ -21,6 +21,7 @@ import {
   COLLECTION_REWARDS,
   COLOR_REWARDS,
   GIFT_REWARDS,
+  isRewardOffered,
   REWARDS,
   rewardProgress,
   type DexProgress,
@@ -166,7 +167,7 @@ export function DuckDex() {
   };
   const complete = discovered === SPECIES.length;
   const pending = REWARDS.filter((r) => {
-    if (claimed[r.id]) return false;
+    if (claimed[r.id] || !isRewardOffered(r)) return false;
     const { done, total } = rewardProgress(r, progress);
     return done >= total;
   });
@@ -365,7 +366,7 @@ export function DuckDex() {
               <DuckRewardSection
                 title="Cadeaux"
                 hint="Offerts, sans rien à débloquer."
-                rewards={GIFT_REWARDS}
+                rewards={GIFT_REWARDS.filter((r) => claimed[r.id] || isRewardOffered(r))}
                 progress={progress}
                 claimed={claimed}
                 onClaim={claim}

@@ -13,6 +13,7 @@ import {
 } from "@/lib/rouletteSource";
 import {
   discoverByGenres,
+  discoverChristmas,
   discoverWorst,
   tmdbKeys,
   type TmdbListResponse,
@@ -22,14 +23,14 @@ import type { TmdbItem } from "@/lib/tmdbItem";
 
 type PageFetcher = (page: number) => Promise<TmdbListResponse>;
 
-// Les deux viviers TMDB ne different que par leur requete et leur profondeur.
+// Les viviers TMDB ne different que par leur requete et leur profondeur.
 function pageFetcher(source: RouletteSource, genreIds: number[], apiKey: string): PageFetcher {
-  return source === "worst"
-    ? (page) => cachedTmdb(tmdbKeys.worst(page), () => discoverWorst(page, apiKey))
-    : (page) =>
-        cachedTmdb(tmdbKeys.roulette(genreIds, page), () =>
-          discoverByGenres(genreIds, page, apiKey),
-        );
+  if (source === "worst")
+    return (page) => cachedTmdb(tmdbKeys.worst(page), () => discoverWorst(page, apiKey));
+  if (source === "christmas")
+    return (page) => cachedTmdb(tmdbKeys.christmas(page), () => discoverChristmas(page, apiKey));
+  return (page) =>
+    cachedTmdb(tmdbKeys.roulette(genreIds, page), () => discoverByGenres(genreIds, page, apiKey));
 }
 
 function maxPageOf(source: RouletteSource): number {

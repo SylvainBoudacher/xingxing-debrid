@@ -1,5 +1,5 @@
 import { familyProgress, getDex, getShinyDex, isClaimed } from "./duckDex";
-import { REWARDS, rewardProgress, type DexProgress } from "./duckRewards";
+import { isRewardOffered, REWARDS, rewardProgress, type DexProgress } from "./duckRewards";
 import { getSlotState } from "./slotMachine";
 import { SPECIES } from "@/components/duckSpecies";
 
@@ -25,7 +25,7 @@ export async function refreshClaimableRewards(): Promise<number> {
 
   const flags = await Promise.all(REWARDS.map((r) => isClaimed(r.storeKey)));
   claimable = REWARDS.filter((r, i) => {
-    if (flags[i]) return false;
+    if (flags[i] || !isRewardOffered(r)) return false;
     const { done, total } = rewardProgress(r, progress);
     return done >= total;
   }).length;

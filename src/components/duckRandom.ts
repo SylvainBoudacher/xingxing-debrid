@@ -197,7 +197,7 @@ const LEGENDARY_PATTERNS = new Set<Pattern>([
   "metal",
   "abyss",
 ]);
-const RARE_EFFECTS = new Set<Effect>(["glow", "bubbles", "frost", "birthday"]);
+const RARE_EFFECTS = new Set<Effect>(["glow", "bubbles", "frost", "birthday", "santa"]);
 const RARE_ACC = new Set<Accessory>([
   "wizard",
   "viking",

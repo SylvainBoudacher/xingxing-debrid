@@ -41,6 +41,7 @@ describe("genresApply", () => {
     expect(genresApply("tmdb")).toBe(true);
     expect(genresApply("letterboxd")).toBe(false);
     expect(genresApply("worst")).toBe(false);
+    expect(genresApply("christmas")).toBe(false);
   });
 });
 

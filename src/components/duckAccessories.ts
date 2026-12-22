@@ -1,6 +1,7 @@
 import { fillEll, tri } from "./duckDraw";
 import { drawFlowerAccessory } from "./duckFlowerAccessories";
 import type { Variant } from "./duckTypes";
+import { drawSantaOutfit } from "./santaDuck";
 
 // Draw the variant's head/face accessory onto an already-rendered duck.
 // Coordinates are in the 130x120 sprite space (head centered near x=82, y=44).
@@ -427,6 +428,8 @@ export function drawAccessory(c: CanvasRenderingContext2D, v: Variant) {
     }
   } else if (v.acc === "coincoin") {
     drawCoinCoinOutfit(c);
+  } else if (v.acc === "santa") {
+    drawSantaOutfit(c);
   } else if (v.acc === "laurel") {
     drawLaurelAndBeard(c);
   } else {

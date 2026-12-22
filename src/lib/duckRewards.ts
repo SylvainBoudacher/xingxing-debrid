@@ -1,6 +1,7 @@
 import type { Rarity } from "@/components/duckRandom";
 import { SPECIES } from "@/components/duckSpecies";
 import type { Effect, Variant } from "@/components/duckTypes";
+import { CHRISTMAS } from "./christmas";
 
 // Catalogue des canards de récompense: ils ne sortent jamais d'un tirage, ils
 // se réclament dans le Canardex. Chaque récompense vise une métrique de
@@ -42,10 +43,25 @@ export interface DuckReward {
   unit: string; // libellé du compteur de progression
   lockedHint: string;
   claimToast: string;
+  christmasOnly?: boolean; // réclamable pendant la saison de Noël seulement
   variant: () => Variant;
 }
 
 export const REWARDS: DuckReward[] = [
+  {
+    id: "canardex-santa",
+    group: "gift",
+    name: "Canard Père Noël",
+    scale: 1.35,
+    storeKey: "santa_claimed",
+    metric: "species",
+    threshold: 0,
+    unit: "cadeau",
+    lockedHint: "Un cadeau de Noël: à réclamer avant la fin du 5 janvier.",
+    claimToast: "Le Canard Père Noël est arrivé, cadeaux compris !",
+    christmasOnly: true,
+    variant: () => ({ body: "#FFD21E", beak: "#F5811F", acc: "santa", effect: "santa" }),
+  },
   {
     id: "canardex-chameleon",
     group: "colors",
@@ -176,6 +192,12 @@ export const COLOR_REWARDS = REWARDS.filter((r) => r.group === "colors");
 export const COLLECTION_REWARDS = REWARDS.filter((r) => r.group === "collection");
 export const CASINO_REWARDS = REWARDS.filter((r) => r.group === "casino");
 export const GIFT_REWARDS = REWARDS.filter((r) => r.group === "gift");
+
+// Hors saison, le cadeau de Noël ne se réclame plus: seuls ceux qui l'ont déjà
+// pris continuent de voir sa carte.
+export function isRewardOffered(r: DuckReward, christmas: boolean = CHRISTMAS): boolean {
+  return !r.christmasOnly || christmas;
+}
 
 // Progression affichée sur une carte, plafonnée au seuil: le compteur de
 // familles peut dépasser 5 sans que la carte affiche 8/5.

@@ -38,6 +38,7 @@ import { getRarity, randomVariant, randOf } from "./duckRandom";
 import { makeDuckSprite, SH, SW, type Effect } from "./duckSprite";
 import type { Variant } from "./duckTypes";
 import {
+  activePads,
   bumpLilyPad,
   drawLilyPad,
   layoutLilyPads,
@@ -69,6 +70,15 @@ import {
   drawPhoenixEmbers,
   drawPhoenixWings,
 } from "./duckRewardEffects";
+import { drawSantaGifts, drawSantaHalo, drawSantaStars } from "./santaEffect";
+import { drawFloe } from "./winter/floe";
+import { drawStallSnow } from "./winter/props";
+import {
+  drawWinterOver,
+  drawWinterProps,
+  drawWinterUnder,
+  winterActive,
+} from "./winter/winterPool";
 import { drawDex, overDex } from "./dexIcon";
 import { drawSlot, overSlot } from "./slotIcon";
 import { getSlotState, slotReadyNow } from "@/lib/slotMachine";
@@ -979,6 +989,8 @@ export function PixelPool({
       ctx.closePath();
       ctx.fill();
 
+      if (winterActive()) drawStallSnow(ctx, s.x, s.y, s.w, dark);
+
       ctx.restore();
     }
 
@@ -1279,6 +1291,13 @@ export function PixelPool({
       if (d.effect === "godly")
         drawGodlyAura({ ctx, cx: d.x, cy: d.y + bob, dw, dh, t, phase: d.phase });
 
+      // Canard Père Noël : halo doré et convoi de cadeaux, derrière lui
+      if (d.effect === "santa") {
+        const frame = { ctx, cx: d.x, cy: d.y + bob, dw, dh, t, phase: d.phase };
+        drawSantaHalo(frame);
+        drawSantaGifts(frame, d, flip);
+      }
+
       // duck
       ctx.save();
       ctx.globalAlpha = d.effect === "ghost" ? 0.5 : 1;
@@ -1327,6 +1346,9 @@ export function PixelPool({
         drawHatConfetti(frame);
         drawBirthdayFireworks(frame);
       }
+
+      if (d.effect === "santa")
+        drawSantaStars({ ctx, cx: d.x, cy: d.y + bob, dw, dh, t, phase: d.phase });
 
       if (d.effect === "daisy") drawDaisyFront(flower);
       else if (d.effect === "sunflower") drawSunflowerFront(flower);
@@ -1739,6 +1761,8 @@ export function PixelPool({
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       drawRipples(now, dark);
+      const winter = winterActive();
+      if (winter) drawWinterUnder(ctx, w, h, dpr, now, dark);
       const drainGeo = drain();
       const boatDrainDist =
         boat.x >= 0 ? Math.hypot(boat.x - drainGeo.x, boat.y - drainGeo.y) : Infinity;
@@ -1779,6 +1803,8 @@ export function PixelPool({
       drawParade(ctx, parade, now, !dragging && overParade(pointerX, pointerY, h), h, dark);
       drawDex(ctx, now, !dragging && overDex(pointerX, pointerY, h), h, dark, claimableRewards());
       drawSlot(ctx, now, !dragging && overSlot(pointerX, pointerY, h), h, dark, slotReadyNow());
+
+      if (winter) drawWinterProps(ctx, w, h, now, dark);
 
       // remove ducks whose exit animation (drain / reserve / cull) has finished
       for (let i = pool.length - 1; i >= 0; i--) {
@@ -2116,7 +2142,8 @@ export function PixelPool({
       }
 
       // lily pads: bumped by ducks and balls, then spring back to rest
-      for (const p of pads) {
+      const livePads = activePads(pads, winter);
+      for (const p of livePads) {
         for (const d of pool) {
           if (d === dragging || leaving(d) || d.inShop || d.entering) continue;
           const dr = DUCK_BASE * d.scale * 0.32;
@@ -2129,13 +2156,14 @@ export function PixelPool({
         for (const ball of balls) bumpLilyPad(p, ball.x, ball.y, ball.vx, ball.vy, ball.r);
         bumpLilyPad(p, boat.x, boat.y, bv.vx, bv.vy, BOAT_RADIUS);
       }
-      updateLilyPads(pads, dt);
+      updateLilyPads(livePads, dt);
 
       updateSplashes(dt);
       updateWakes(dt);
       pool.sort((a, c) => a.y - c.y);
       drawWakes(dark);
-      for (const p of pads) drawLilyPad(ctx, p, now, dark);
+      const drawPad = winter ? drawFloe : drawLilyPad;
+      for (const p of livePads) drawPad(ctx, p, now, dark);
       // ducks and the boat share the same painter's order (sorted by y)
       let boatDrawn = boatWarp !== null; // warp animation draws on top instead
       for (const d of pool) {
@@ -2152,6 +2180,7 @@ export function PixelPool({
       drawSplashes(dark);
       drawSuckPulses(ctx, suckPulses, now);
       if (vacuum.loaded) drawSuckGuide(ctx, vacuum.headX, vacuum.headY, now);
+      if (winter) drawWinterOver(ctx, w, h, now, dt, dark);
 
       // name tag and rarity stars of the duck currently under the cursor (not while dragging)
       if (!dragging) {

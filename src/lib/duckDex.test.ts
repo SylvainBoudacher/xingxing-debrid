@@ -59,6 +59,7 @@ import {
   COLOR_REWARDS,
   familyRewardAt,
   GIFT_REWARDS,
+  isRewardOffered,
   REWARDS,
   rewardProgress,
 } from "./duckRewards";
@@ -324,11 +325,11 @@ describe("rewards", () => {
     expect(REWARDS.find((r) => r.id === "canardex-god")!.storeKey).toBe("god_claimed");
   });
 
-  it("catalogs seven rewards with distinct ids, keys and effects", () => {
-    expect(REWARDS).toHaveLength(7);
-    expect(new Set(REWARDS.map((r) => r.id)).size).toBe(7);
-    expect(new Set(REWARDS.map((r) => r.storeKey)).size).toBe(7);
-    expect(new Set(REWARDS.map((r) => r.variant().effect)).size).toBe(7);
+  it("catalogs eight rewards with distinct ids, keys and effects", () => {
+    expect(REWARDS).toHaveLength(8);
+    expect(new Set(REWARDS.map((r) => r.id)).size).toBe(8);
+    expect(new Set(REWARDS.map((r) => r.storeKey)).size).toBe(8);
+    expect(new Set(REWARDS.map((r) => r.variant().effect)).size).toBe(8);
   });
 
   it("splits the catalog into colour, collection, casino and gift rewards", () => {
@@ -339,13 +340,20 @@ describe("rewards", () => {
     ]);
     expect(COLLECTION_REWARDS.map((r) => r.metric)).toEqual(["species", "shiny"]);
     expect(CASINO_REWARDS.map((r) => r.metric)).toEqual(["casinoJackpot"]);
-    expect(GIFT_REWARDS.map((r) => r.threshold)).toEqual([0]); // cadeau: réclamable d'emblée
+    expect(GIFT_REWARDS.map((r) => r.threshold)).toEqual([0, 0]); // cadeaux: réclamables d'emblée
     expect(
       COLOR_REWARDS.length +
         COLLECTION_REWARDS.length +
         CASINO_REWARDS.length +
         GIFT_REWARDS.length,
     ).toBe(REWARDS.length);
+  });
+
+  it("offers the Santa duck during the Christmas season only", () => {
+    const offered = (christmas: boolean) =>
+      GIFT_REWARDS.filter((r) => isRewardOffered(r, christmas)).map((r) => r.id);
+    expect(offered(true)).toEqual(["canardex-santa", "canardex-coincoin"]);
+    expect(offered(false)).toEqual(["canardex-coincoin"]);
   });
 
   it("sets every family threshold to 5", () => {

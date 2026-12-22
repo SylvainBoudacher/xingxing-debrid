@@ -18,6 +18,7 @@ import {
   drawPhoenixWings,
 } from "./duckRewardEffects";
 import { rewardPreviewLayout } from "./duckRewardLayout";
+import { drawSantaHalo, drawSantaStars } from "./santaEffect";
 
 // Vignette animée d'une récompense obtenue: le sprite plus son effet, avec les
 // mêmes routines que la piscine. Le canard est dessiné plus petit que la boîte
@@ -56,11 +57,13 @@ export function DuckRewardPreview({ reward, size = 52 }: { reward: DuckReward; s
       else if (variant.effect === "nova") drawNovaAura(frame);
       else if (variant.effect === "godly") drawGodlyAura(frame);
       else if (variant.effect === "croupier") drawCroupierNeon(frame);
+      else if (variant.effect === "santa") drawSantaHalo(frame);
       const img = variant.effect === "chameleon" ? skin(sprite, dw, dh, t, 0) : sprite;
       ctx.drawImage(img, cx - dw / 2, cy - dh / 2, dw, dh);
       if (variant.effect === "phoenix") drawPhoenixEmbers(frame);
       else if (variant.effect === "nova") drawNovaOrbit(frame);
       else if (variant.effect === "godly") drawGodlyBolts(frame);
+      else if (variant.effect === "santa") drawSantaStars(frame);
       else if (variant.effect === "croupier") {
         drawCroupierChips(frame);
         drawCroupierSign(frame);

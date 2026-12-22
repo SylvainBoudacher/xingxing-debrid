@@ -2,6 +2,9 @@ import { fetchWithTimeout, NetworkError, readJson } from "@/lib/networkError";
 
 const BASE = "https://api.themoviedb.org/3";
 export const ANIMATION_GENRE_ID = 16;
+
+// Mot-clé « christmas », posé à la main par la communauté TMDB.
+export const CHRISTMAS_KEYWORD_ID = 207317;
 // Plancher de votes du vivier de la roulette : ecarte les films fantomes sans
 // note fiable, sans reduire le vivier a une poignee de classiques.
 export const ROULETTE_VOTE_MIN = 200;
@@ -125,6 +128,7 @@ export const tmdbKeys = {
   roulette: (genreIds: number[], page: number) =>
     ["tmdb", "roulette", [...genreIds].sort((a, b) => a - b).join(","), page] as const,
   worst: (page: number) => ["tmdb", "roulette", "worst", page] as const,
+  christmas: (page: number) => ["tmdb", "discover", "christmas", page] as const,
   find: (imdbId: string) => ["tmdb", "find", imdbId.toLowerCase()] as const,
   tvDetail: (id: number) => ["tmdb", "tv", id] as const,
   tvSeason: (id: number, season: number) => ["tmdb", "tv", id, "season", season] as const,
@@ -222,6 +226,15 @@ export function discoverWorst(page: number, apiKey: string) {
   return get<TmdbListResponse>(
     `${BASE}/discover/movie?api_key=${apiKey}&language=fr-FR&include_adult=false` +
       `&sort_by=vote_average.asc&vote_count.gte=${ROULETTE_VOTE_MIN}&page=${page}`,
+  );
+}
+
+// Films de Noël : même plancher de votes que la roulette, sans quoi le mot-clé
+// ramène des milliers de téléfilms inconnus.
+export function discoverChristmas(page: number, apiKey: string) {
+  return get<TmdbListResponse>(
+    `${BASE}/discover/movie?api_key=${apiKey}&language=fr-FR&include_adult=false` +
+      `&with_keywords=${CHRISTMAS_KEYWORD_ID}&sort_by=popularity.desc&vote_count.gte=${ROULETTE_VOTE_MIN}&page=${page}`,
   );
 }
 
