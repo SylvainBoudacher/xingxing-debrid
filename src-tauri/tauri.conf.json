@@ -24,7 +24,7 @@
       "csp": {
         "default-src": "'self'",
         "connect-src": "'self' ipc: http://ipc.localhost",
-        "img-src": "'self' data: blob: https://image.tmdb.org https://uploads.mangadex.org",
+        "img-src": "'self' data: blob: https://image.tmdb.org manga-cover: http://manga-cover.localhost",
         "style-src": "'self' 'unsafe-inline'",
         "object-src": "'none'",
         "base-uri": "'none'"

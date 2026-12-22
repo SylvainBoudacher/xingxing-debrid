@@ -62,6 +62,13 @@ export default defineConfig(async () => ({
         changeOrigin: true,
         rewrite: (p: string) => p.replace(/^\/c411-status-proxy/, ""),
       },
+      // Jaquettes MangaDex : hotlinking refuse, voir src-tauri/src/manga_cover.rs.
+      "/mangadex-covers": {
+        target: "https://uploads.mangadex.org",
+        changeOrigin: true,
+        headers: { "User-Agent": "xingxing-debrid" },
+        rewrite: (p: string) => p.replace(/^\/mangadex-covers/, "/covers"),
+      },
     },
   },
 }));

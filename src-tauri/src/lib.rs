@@ -12,6 +12,7 @@ use download_error::DownloadError;
 mod cbz;
 mod download_error;
 mod file_open;
+mod manga_cover;
 mod player;
 mod profile;
 mod text_scale;
@@ -607,6 +608,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .register_asynchronous_uri_scheme_protocol(manga_cover::SCHEME, manga_cover::handle)
         .manage(DownloadState::default())
         .setup(|app| {
             let _ = APP_HANDLE.set(app.handle().clone());

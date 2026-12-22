@@ -1,7 +1,8 @@
+import { convertFileSrc } from "@tauri-apps/api/core";
+import { isBrowserPreview } from "@/lib/devTauriShim";
 import { fetchWithTimeout, readJson } from "@/lib/networkError";
 
 const BASE = "https://api.mangadex.org";
-const COVERS = "https://uploads.mangadex.org/covers";
 
 // Tag "Doujinshi" : exclu partout, ces entrees polluent la recherche (une
 // requete "attack on titan" remonte une dizaine de doujinshi avant l'oeuvre).
@@ -139,6 +140,10 @@ export function tags() {
 
 // `size` absent = image pleine resolution (plusieurs Mo) : ne l'utiliser que
 // pour la fiche detaillee, jamais pour une grille.
+//
+// MangaDex refuse le hotlinking : l'image passe par un relais, cote Rust dans
+// l'app (manga_cover.rs), par le proxy Vite en preview.
 export function coverUrl(mangaId: string, fileName: string, size: 256 | 512 | null = 512): string {
-  return `${COVERS}/${mangaId}/${fileName}${size ? `.${size}.jpg` : ""}`;
+  const path = `${mangaId}/${fileName}${size ? `.${size}.jpg` : ""}`;
+  return isBrowserPreview ? `/mangadex-covers/${path}` : convertFileSrc(path, "manga-cover");
 }
