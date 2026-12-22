@@ -1,3 +1,7 @@
+import { drawElf } from "./christmas/elf";
+import { drawFir } from "./christmas/fir";
+import { drawReindeer } from "./christmas/reindeer";
+import { drawSnowmanDuck } from "./christmas/snowman";
 import { fillEll, tri } from "./duckDraw";
 import { drawFlowerAccessory } from "./duckFlowerAccessories";
 import type { Variant } from "./duckTypes";
@@ -430,6 +434,14 @@ export function drawAccessory(c: CanvasRenderingContext2D, v: Variant) {
     drawCoinCoinOutfit(c);
   } else if (v.acc === "santa") {
     drawSantaOutfit(c);
+  } else if (v.acc === "reindeer") {
+    drawReindeer(c);
+  } else if (v.acc === "snowman") {
+    drawSnowmanDuck(c);
+  } else if (v.acc === "elf") {
+    drawElf(c);
+  } else if (v.acc === "fir") {
+    drawFir(c);
   } else if (v.acc === "laurel") {
     drawLaurelAndBeard(c);
   } else {

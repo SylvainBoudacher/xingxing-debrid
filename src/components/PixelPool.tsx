@@ -70,6 +70,8 @@ import {
   drawPhoenixEmbers,
   drawPhoenixWings,
 } from "./duckRewardEffects";
+import { isChristmasDuck, randomChristmasDuck } from "./christmas/christmasDucks";
+import { drawChristmasBack, drawChristmasFront } from "./christmas/christmasEffects";
 import { drawSantaGifts, drawSantaHalo, drawSantaStars } from "./santaEffect";
 import { drawFloe } from "./winter/floe";
 import { drawStallSnow } from "./winter/props";
@@ -296,6 +298,7 @@ function enterPool(variant: Variant, scale: number, extra: Partial<Duck> = {}) {
 // The king is drawn much larger than an ordinary duck; everyone else keeps the
 // usual small size jitter.
 function scaleFor(v: Variant) {
+  if (isChristmasDuck(v)) return 1; // assez grands pour lire le costume
   return getRarity(v) === "mythic" ? 1.5 : 0.55 + Math.random() * 0.3;
 }
 
@@ -317,6 +320,12 @@ function spawnShinyDuck() {
 // Dev-only (Shift+F): fait entrer un des trois canards fleurs mythiques.
 function spawnFlowerDuck() {
   const v = randOf(FLOWER_VARIANTS)();
+  enterPool(v, scaleFor(v));
+}
+
+// Dev-only (Shift+N): fait entrer un canard de Noël.
+function spawnChristmasDuck() {
+  const v = randomChristmasDuck();
   enterPool(v, scaleFor(v));
 }
 
@@ -823,6 +832,8 @@ export function PixelPool({
         spawnShinyDuck();
       if (import.meta.env.DEV && e.shiftKey && e.code === "KeyF" && activeRef.current && !typing(e))
         spawnFlowerDuck();
+      if (import.meta.env.DEV && e.shiftKey && e.code === "KeyN" && activeRef.current && !typing(e))
+        spawnChristmasDuck();
     }
 
     function onKeyUp(e: KeyboardEvent) {
@@ -1307,7 +1318,9 @@ export function PixelPool({
       ctx.imageSmoothingEnabled = true;
       const skin =
         d.effect === "chameleon" ? chameleonSkin(d.sprite, dw, dh, t, d.phase) : d.sprite;
+      drawChristmasBack(ctx, d.effect, dw, dh, t);
       ctx.drawImage(skin, -dw / 2, -dh / 2, dw, dh);
+      drawChristmasFront(ctx, d.effect, dw, dh, t, staticDark);
       ctx.restore();
 
       // royal sparkles: golden twinkles orbiting the king + a travelling glint

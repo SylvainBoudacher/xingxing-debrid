@@ -1,4 +1,4 @@
-- Noël : la piscine passe en hiver, et un Canard Père Noël vous attend dans le Canardex
+- Noël : la piscine passe en hiver, avec un Canard Père Noël à réclamer et quatre canards à attraper
 - Films de Noël dans Découverte et dans la roulette
 - Bibliothèque et likes : des ajouts récents pouvaient disparaître, c'est corrigé
 - Les jaquettes de mangas s'affichent à nouveau

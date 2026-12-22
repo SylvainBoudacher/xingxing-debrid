@@ -38,6 +38,7 @@ import { recordDiscovery } from "@/lib/duckDex";
 import { refreshClaimableRewards } from "@/lib/duckRewardStatus";
 import { familyRewardAt } from "@/lib/duckRewards";
 import { getRarity, type Rarity } from "./duckRandom";
+import { isChristmasDuck } from "./christmas/christmasDucks";
 import { SPECIES_BY_ID, speciesOf } from "./duckSpecies";
 import { DuckCaptureCard } from "./DuckCaptureCard";
 import { DuckShopRow } from "./DuckShopRow";
@@ -218,7 +219,12 @@ export function DuckShop() {
       setDropped({ ...dropped, saved: true, name: finalName });
       toast.success(`${finalName} a rejoint ta collection`);
     }
-    if (disc.newSpecies) {
+    if (disc.newSpecies && isChristmasDuck(entry.variant)) {
+      toast.success(`Canard de Noël découvert : ${disc.species.name} !`, {
+        description: "Il a rejoint la section Noël du Canardex.",
+        duration: 6000,
+      });
+    } else if (disc.newSpecies) {
       const complete = disc.discoveredSpecies === disc.totalSpecies;
       toast.success(`Nouvelle espèce découverte : ${disc.species.name} !`, {
         description: complete

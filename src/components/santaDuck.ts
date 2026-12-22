@@ -1,3 +1,4 @@
+import { clipBody, drawFluff } from "./christmas/drawing";
 import { fillEll } from "./duckDraw";
 
 // Costume du Canard Père Noël, dans le repère du sprite (130x120, tête centrée
@@ -34,14 +35,6 @@ const HAT_BRIM: Puff[] = [
   [105, 21, 6.3],
 ];
 
-// Trois passes sur tout le groupe, pour que les touffes fondent en un volume.
-function drawFluff(c: Ctx, puffs: Puff[]) {
-  for (const [x, y, r] of puffs) fillEll(c, x, y + 1.8, r + 0.6, r + 0.4, "#BCCBDD");
-  for (const [x, y, r] of puffs) fillEll(c, x, y, r, r, "#F3F7FC");
-  for (const [x, y, r] of puffs)
-    fillEll(c, x - r * 0.2, y - r * 0.28, r * 0.62, r * 0.55, "#FFFFFF");
-}
-
 function fillRounded(c: Ctx, x: number, y: number, w: number, h: number, r: number, style: string) {
   c.fillStyle = style;
   c.beginPath();
@@ -66,18 +59,7 @@ function drawBelt(c: Ctx) {
 
 function drawSuit(c: Ctx) {
   c.save();
-  // le corps et la queue, sans la tête
-  c.beginPath();
-  c.rect(-5, -35, 140, 160);
-  c.ellipse(82, 44, 32, 32, 0, 0, Math.PI * 2);
-  c.clip("evenodd");
-  c.beginPath();
-  c.ellipse(56, 82, 46, 32, 0, 0, Math.PI * 2);
-  c.moveTo(16, 70);
-  c.quadraticCurveTo(0, 60, 14, 54);
-  c.quadraticCurveTo(26, 60, 30, 74);
-  c.closePath();
-  c.clip();
+  clipBody(c);
   // en produit, le rouge garde l'ombrage du plumage
   c.globalCompositeOperation = "multiply";
   c.fillStyle = "#E2323C";

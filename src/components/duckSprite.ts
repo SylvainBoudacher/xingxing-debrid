@@ -1,3 +1,5 @@
+import { drawReindeerBack } from "./christmas/reindeer";
+import { drawSnowmanBack } from "./christmas/snowman";
 import { drawAccessory } from "./duckAccessories";
 import { drawBehindHead } from "./duckFlowerAccessories";
 import { isFlowerDuck } from "./duckFlowers";
@@ -13,7 +15,7 @@ export const SW = 130;
 export const SH = 155;
 // headroom above y=0 of the body coordinate space, so tall hats (wizard tip
 // reaches y=-34) render instead of being clipped by the canvas edge
-const PAD = 35;
+export const SPRITE_PAD = 35;
 const BODY = { cx: 56, cy: 82, rx: 46, ry: 32 };
 const HEAD = { cx: 82, cy: 44, r: 32 };
 
@@ -25,7 +27,11 @@ export function makeDuckSprite(v: Variant): HTMLCanvasElement {
   cv.height = SH;
   const c = cv.getContext("2d")!;
   c.imageSmoothingEnabled = true;
-  c.translate(0, PAD); // body/accessory code keeps its historical coordinates
+  c.translate(0, SPRITE_PAD); // body/accessory code keeps its historical coordinates
+
+  // bois et bras en branche, derrière tout le canard
+  if (v.acc === "reindeer") drawReindeerBack(c);
+  else if (v.acc === "snowman") drawSnowmanBack(c);
 
   const fill = bodyFill(c, v);
 
@@ -155,9 +161,9 @@ export function makeDuckSprite(v: Variant): HTMLCanvasElement {
 function applyShinyOverlay(c: CanvasRenderingContext2D, cv: HTMLCanvasElement, recolor: boolean) {
   if (recolor) applyShinyHue(c, cv);
   for (const [sx, sy, r] of [
-    [38, 58 + PAD, 4],
-    [96, 22 + PAD, 3],
-    [66, 96 + PAD, 3],
+    [38, 58 + SPRITE_PAD, 4],
+    [96, 22 + SPRITE_PAD, 3],
+    [66, 96 + SPRITE_PAD, 3],
   ]) {
     c.fillStyle = "rgba(255,255,255,0.9)";
     c.fillRect(sx - r, sy - 0.8, r * 2, 1.6);
