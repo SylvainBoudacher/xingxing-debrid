@@ -1,3 +1,4 @@
+import noelV180Img from "@/assets/patchnote/v1.8.0/noel.webp";
 import radarV177Img from "@/assets/patchnote/v1.7.7/radar.webp";
 import newCanardV173Img from "@/assets/patchnote/v1.7.3/newCanard.webp";
 import newPageSerieV170Img from "@/assets/patchnote/v1.7.0/newPageSerie.webp";
@@ -50,6 +51,44 @@ export interface PatchNote {
 }
 
 export const PATCH_NOTES: PatchNote[] = [
+  {
+    version: "1.8.0",
+    date: "22 décembre 2026",
+    intro:
+      "La 1.8.0 fête Noël : la piscine passe en hiver, un canard cadeau vous attend et les films de Noël sont à portée de clic. Elle corrige aussi des pertes de données dans la bibliothèque et les likes.",
+    introImage: {
+      src: noelV180Img,
+      caption: "La piscine en hiver et le Canard Père Noël",
+    },
+    sections: [
+      {
+        title: "Noël, jusqu'au 5 janvier",
+        items: [
+          "La piscine se couvre de neige : berges, plaques de glace que les canards poussent, guirlande, sapin, et une aurore boréale en mode sombre.",
+          "Le Canard Père Noël est offert dans le Canardex, section Cadeaux. Réclamez-le avant la fin du 5 janvier et il reste à vous toute l'année.",
+          "Nouvelle source « Noël » dans Découverte > Films, et vivier « Films de Noël » dans la roulette.",
+          "Le décor se coupe dans Paramètres > Summer et canards.",
+        ],
+      },
+      {
+        title: "Bibliothèque, likes et réglages",
+        items: [
+          "Un titre ajouté pendant que la bibliothèque était ouverte, ou lors de téléchargements simultanés, ne disparaît plus.",
+          "Les likes ne sont plus effacés en quittant puis rouvrant Découverte, ni après l'import d'une liste.",
+          "Les modes d'affichage et les options .nfo s'appliquent tout de suite, sans redémarrer.",
+          "Dans la bibliothèque, Échap ferme le menu ou la fenêtre ouverte sans quitter la page.",
+        ],
+      },
+      {
+        title: "Autres corrections",
+        items: [
+          "Les jaquettes de mangas venant de MangaDex s'affichent à nouveau.",
+          "L'état des services C411 est de nouveau détecté correctement.",
+          "Mise à jour des composants internes, dont des correctifs de sécurité pour la lecture des archives.",
+        ],
+      },
+    ],
+  },
   {
     version: "1.7.8",
     date: "15 décembre 2026",
