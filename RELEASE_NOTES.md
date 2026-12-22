@@ -1,4 +1,4 @@
 - Noël : la piscine passe en hiver, et un Canard Père Noël vous attend dans le Canardex
-- Films de Noël dans Découverte et dans la roulette, jusqu'au 5 janvier
+- Films de Noël dans Découverte et dans la roulette
 - Bibliothèque et likes : des ajouts récents pouvaient disparaître, c'est corrigé
 - Les jaquettes de mangas s'affichent à nouveau

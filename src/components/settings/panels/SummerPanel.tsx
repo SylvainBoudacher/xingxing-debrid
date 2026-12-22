@@ -97,7 +97,7 @@ export function SummerPanel({
         <div className="mt-3">
           <SettingRow
             title="Décor de Noël"
-            description="Neige, glace et guirlande sur la piscine, jusqu'au 5 janvier."
+            description="Neige, glace et guirlande sur la piscine pendant les fêtes."
           >
             <Toggle checked={christmasDecor} onChange={(v) => setAppPref("christmasDecor", v)} />
           </SettingRow>

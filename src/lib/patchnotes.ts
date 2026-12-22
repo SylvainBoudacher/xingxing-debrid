@@ -62,10 +62,10 @@ export const PATCH_NOTES: PatchNote[] = [
     },
     sections: [
       {
-        title: "Noël, jusqu'au 5 janvier",
+        title: "Noël",
         items: [
           "La piscine se couvre de neige : berges, plaques de glace que les canards poussent, guirlande, sapin, et une aurore boréale en mode sombre.",
-          "Le Canard Père Noël est offert dans le Canardex, section Cadeaux. Réclamez-le avant la fin du 5 janvier et il reste à vous toute l'année.",
+          "Le Canard Père Noël est offert dans le Canardex, section Cadeaux. Réclamez-le pendant les fêtes et il reste à vous toute l'année.",
           "Nouvelle source « Noël » dans Découverte > Films, et vivier « Films de Noël » dans la roulette.",
           "Le décor se coupe dans Paramètres > Summer et canards.",
         ],

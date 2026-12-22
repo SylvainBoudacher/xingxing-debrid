@@ -70,7 +70,7 @@ export function RouletteSourcePicker({ source, disabled, onSelect }: RouletteSou
             disabled={disabled}
             Icon={TreePine}
             title="Films de Noël"
-            subtitle="Jusqu'au 5 janvier"
+            subtitle="La sélection des fêtes"
             onClick={() => onSelect("christmas")}
             accent={CHRISTMAS_ACCENT}
           />

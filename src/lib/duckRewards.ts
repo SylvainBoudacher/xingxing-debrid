@@ -57,7 +57,7 @@ export const REWARDS: DuckReward[] = [
     metric: "species",
     threshold: 0,
     unit: "cadeau",
-    lockedHint: "Un cadeau de Noël: à réclamer avant la fin du 5 janvier.",
+    lockedHint: "Un cadeau de Noël: rien à faire, il suffit de le réclamer.",
     claimToast: "Le Canard Père Noël est arrivé, cadeaux compris !",
     christmasOnly: true,
     variant: () => ({ body: "#FFD21E", beak: "#F5811F", acc: "santa", effect: "santa" }),
