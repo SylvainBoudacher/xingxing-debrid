@@ -79,7 +79,7 @@ fn take_number(it: &mut std::iter::Peekable<std::str::Chars>) -> u64 {
 
 fn sorted_pages(archive: &mut zip::ZipArchive<File>) -> Vec<String> {
     let mut names: Vec<String> = (0..archive.len())
-        .filter_map(|i| archive.by_index(i).ok().map(|e| e.name().to_string()))
+        .filter_map(|i| Some(archive.by_index(i).ok()?.name().ok()?.into_owned()))
         .filter(|n| is_image_entry(n))
         .collect();
     names.sort_by(|a, b| natural_cmp(a, b));
