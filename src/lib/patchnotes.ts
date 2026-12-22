@@ -1,3 +1,7 @@
+import noelV180Img from "@/assets/patchnote/v1.8.0/noel.webp";
+import bibliothequeV180Img from "@/assets/patchnote/v1.8.0/bibliotheque.webp";
+import bibliothequeMangaV180Img from "@/assets/patchnote/v1.8.0/bibliotheque-manga.webp";
+import canardsMysteresV180Img from "@/assets/patchnote/v1.8.0/canards-mysteres.webp";
 import radarV177Img from "@/assets/patchnote/v1.7.7/radar.webp";
 import newCanardV173Img from "@/assets/patchnote/v1.7.3/newCanard.webp";
 import newPageSerieV170Img from "@/assets/patchnote/v1.7.0/newPageSerie.webp";
@@ -50,6 +54,67 @@ export interface PatchNote {
 }
 
 export const PATCH_NOTES: PatchNote[] = [
+  {
+    version: "1.8.0",
+    date: "22 décembre 2026",
+    intro:
+      "La 1.8.0 fête Noël : la piscine passe en hiver, un canard cadeau vous attend, quatre nouveaux canards sont à attraper et les films de Noël sont à portée de clic. La bibliothèque fait aussi peau neuve, côté films et séries comme côté mangas. Cette version corrige aussi des pertes de données dans la bibliothèque et les likes.",
+    introImage: {
+      src: noelV180Img,
+      caption: "La piscine en hiver et le Canard Père Noël",
+    },
+    sections: [
+      {
+        title: "Noël",
+        items: [
+          "La piscine se couvre de neige : berges, plaques de glace que les canards poussent, guirlande, sapin, et une aurore boréale en mode sombre.",
+          "Un gros cadeau flotte au milieu de la piscine : cliquez dessus pour l'ouvrir. Le canard qu'il contient reste à vous toute l'année.",
+          "Nouvelle source « Noël » dans Découverte > Films, et vivier « Films de Noël » dans la roulette.",
+          "Le décor se coupe dans Paramètres > Summer et canards.",
+        ],
+      },
+      {
+        title: "Quatre nouveaux canards à attraper",
+        items: [
+          "Quatre canards de Noël, chacun avec son costume et son animation, passent dans la piscine pendant les fêtes.",
+          "Attrapez-les et déposez-les dans la boutique pour les garder : ils restent dans votre collection après les fêtes.",
+          "Ils ont leur propre section « Noël » dans le Canardex, sans changer le total des espèces à découvrir.",
+        ],
+        images: [{ src: canardsMysteresV180Img, caption: "Qui se cache dans la piscine ?" }],
+      },
+      {
+        title: "Une bibliothèque toute neuve",
+        items: [
+          "Votre épisode ou votre tome en cours s'affiche en grand en haut de la page, avec un bouton pour reprendre. Une flèche permet de le replier.",
+          "Le fond de la page prend les couleurs du titre mis en avant, puis de la jaquette que vous survolez.",
+          "Le titre et votre avancement s'affichent sous chaque jaquette, et les séries de plusieurs saisons forment une pile.",
+          "Recherche, filtres et affichage tiennent sur une seule ligne. Le tri, le regroupement et les genres sont réunis dans un menu plus clair.",
+          "L'onglet Mangas profite du même design, et le passage d'un onglet à l'autre est animé.",
+        ],
+        images: [
+          { src: bibliothequeV180Img, caption: "La nouvelle bibliothèque" },
+          { src: bibliothequeMangaV180Img, caption: "Le même design pour les mangas" },
+        ],
+      },
+      {
+        title: "Bibliothèque, likes et réglages",
+        items: [
+          "Un titre ajouté pendant que la bibliothèque était ouverte, ou lors de téléchargements simultanés, ne disparaît plus.",
+          "Les likes ne sont plus effacés en quittant puis rouvrant Découverte, ni après l'import d'une liste.",
+          "Les modes d'affichage et les options .nfo s'appliquent tout de suite, sans redémarrer.",
+          "Dans la bibliothèque, Échap ferme le menu ou la fenêtre ouverte sans quitter la page.",
+        ],
+      },
+      {
+        title: "Autres corrections",
+        items: [
+          "Les jaquettes de mangas venant de MangaDex s'affichent à nouveau.",
+          "L'état des services C411 est de nouveau détecté correctement.",
+          "Mise à jour des composants internes, dont des correctifs de sécurité pour la lecture des archives.",
+        ],
+      },
+    ],
+  },
   {
     version: "1.7.8",
     date: "15 décembre 2026",

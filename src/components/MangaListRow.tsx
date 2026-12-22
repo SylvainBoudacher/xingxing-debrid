@@ -41,7 +41,10 @@ export const MangaListRow = memo(function MangaListRow({
   }, [confirmDelete]);
 
   return (
-    <div className="overflow-hidden rounded-xl bg-white/80 ring-1 ring-black/5 backdrop-blur-sm dark:bg-zinc-900/70 dark:ring-white/10">
+    <div
+      data-title-key={entry.mangaId}
+      className="overflow-hidden rounded-xl bg-white/80 ring-1 ring-black/5 backdrop-blur-sm dark:bg-zinc-900/70 dark:ring-white/10"
+    >
       <div className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-black/[0.025] dark:hover:bg-white/[0.04]">
         {selectMode && (
           <span

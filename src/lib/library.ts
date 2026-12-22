@@ -47,19 +47,36 @@ const WHOLE = "__whole__";
 
 const store = new LazyStore("settings.json", { defaults: {}, autoSave: false });
 
-// Cache mémoire alimenté au lancement (pendant le splash) pour que la page
-// bibliothèque s'ouvre instantanément sans flash d'écran vide.
+// Source de vérité de la bibliothèque, lue une seule fois sur disque (pendant
+// le splash). Le disque peut être en retard sur elle, jamais l'inverse : toute
+// écriture part d'ici, via updateLibrary ou saveLibrary.
 let cache: LibraryEntry[] | null = null;
+const listeners = new Set<() => void>();
+
+function setCache(entries: LibraryEntry[]): void {
+  cache = entries;
+  listeners.forEach((l) => l());
+}
+
+export function subscribeLibrary(cb: () => void): () => void {
+  listeners.add(cb);
+  return () => listeners.delete(cb);
+}
 
 // Dernier état réellement écrit sur disque. Sert de référence à stampUpdated :
-// le cache, lui, avance à chaque saveLibraryDebounced et ne peut pas servir de
+// le cache, lui, avance à chaque updateLibrary et ne peut pas servir de
 // point de comparaison.
 let persisted: LibraryEntry[] = [];
 
 export async function loadLibrary(): Promise<LibraryEntry[]> {
-  cache = (await store.get<LibraryEntry[]>(STORE_KEY)) ?? [];
-  persisted = cache;
-  return cache;
+  if (cache !== null) return cache;
+  const stored = (await store.get<LibraryEntry[]>(STORE_KEY)) ?? [];
+  // Une autre lecture ou un enregistrement a pu aboutir pendant l'attente.
+  if (cache === null) {
+    persisted = stored;
+    setCache(stored);
+  }
+  return cache ?? stored;
 }
 
 // Lecture synchrone du cache : null tant que loadLibrary/prefetchLibrary
@@ -79,8 +96,8 @@ export async function saveLibrary(entries: LibraryEntry[]): Promise<void> {
     saveTimer = null;
   }
   const stamped = stampUpdated(entries);
-  cache = stamped;
   persisted = stamped;
+  setCache(stamped);
   await store.set(STORE_KEY, stamped);
   await store.save();
 }
@@ -104,26 +121,24 @@ function sameEntry(a: LibraryEntry, b: LibraryEntry): boolean {
   return JSON.stringify(strip(a)) === JSON.stringify(strip(b));
 }
 
-// Écriture disque différée : met le cache à jour immédiatement mais ne flushe
-// le fichier qu'après une période de silence, pour regrouper les rafales de
-// coches en une seule écriture.
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 const SAVE_DELAY = 400;
 
-export function saveLibraryDebounced(entries: LibraryEntry[]): void {
-  cache = entries;
+// Modifie la bibliothèque à partir de son état courant. L'écriture disque est
+// différée après une période de silence, pour regrouper les rafales de coches.
+export function updateLibrary(change: (prev: LibraryEntry[]) => LibraryEntry[]): void {
+  if (cache === null) {
+    void loadLibrary().then(() => updateLibrary(change));
+    return;
+  }
+  setCache(change(cache));
   if (saveTimer) clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    saveTimer = null;
-    void saveLibrary(entries);
-  }, SAVE_DELAY);
+  saveTimer = setTimeout(flushLibrary, SAVE_DELAY);
 }
 
 // Force l'écriture en attente (ex. à la fermeture de la page).
 export function flushLibrary(): void {
   if (!saveTimer || cache === null) return;
-  clearTimeout(saveTimer);
-  saveTimer = null;
   void saveLibrary(cache);
 }
 
@@ -143,7 +158,9 @@ export interface RecordDownloadInput {
 // Upsert par infoHash. Préserve l'état de visionnage d'une entrée existante et
 // migre la coche globale vers le fichier vidéo unique dès l'enrichissement.
 export async function recordDownload(input: RecordDownloadInput): Promise<void> {
-  const entries = await loadLibrary();
+  await loadLibrary();
+  // Relu après l'attente : un autre ajout a pu passer entre-temps.
+  const entries = cache ?? [];
   const existing = entries.find((e) => e.infoHash === input.infoHash);
 
   const next: LibraryEntry = {

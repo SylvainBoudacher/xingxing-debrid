@@ -1,3 +1,6 @@
+import { setAppPref } from "@/lib/appPrefs";
+import { CHRISTMAS } from "@/lib/christmas";
+import { useAppPrefs } from "@/lib/useAppPrefs";
 import { getSavedDucks, importSavedDucks, parseDucksJson } from "@/lib/savedDucks";
 import { invoke } from "@tauri-apps/api/core";
 import { Download, Sun, Upload } from "lucide-react";
@@ -32,6 +35,7 @@ export function SummerPanel({
   poolBackdropExit,
   onSetPoolBackdropExit,
 }: SummerPanelProps) {
+  const { christmasDecor } = useAppPrefs();
   const importDucksInputRef = useRef<HTMLInputElement>(null);
   const [draftMaxDucks, setDraftMaxDucks] = useState(String(summerMaxDucks));
   const [prevMaxDucks, setPrevMaxDucks] = useState(summerMaxDucks);
@@ -88,6 +92,17 @@ export function SummerPanel({
       >
         <Toggle checked={summerEnabled} onChange={onToggleSummer} />
       </SettingRow>
+
+      {CHRISTMAS && summerEnabled && (
+        <div className="mt-3">
+          <SettingRow
+            title="Décor de Noël"
+            description="Neige, glace et guirlande sur la piscine pendant les fêtes."
+          >
+            <Toggle checked={christmasDecor} onChange={(v) => setAppPref("christmasDecor", v)} />
+          </SettingRow>
+        </div>
+      )}
 
       {summerEnabled && (
         <div className="mt-3">

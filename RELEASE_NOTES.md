@@ -1,3 +1,4 @@
-- Les fichiers téléchargés retrouvent leur vrai nom et leur extension, au lieu de « dl »
-- Un téléchargement en échec affiche maintenant la cause : lien expiré, connexion coupée, disque plein...
-- Radar : un film ou un épisode ajouté à la bibliothèque n'est plus annoncé comme trouvé
+- Noël : la piscine passe en hiver, avec un gros cadeau à ouvrir et quatre nouveaux canards à attraper
+- Bibliothèque : nouveau design pour les films, séries et mangas, avec votre lecture en cours en grand
+- Films de Noël dans Découverte et dans la roulette
+- Corrigé : des ajouts récents et des likes pouvaient disparaître, et les jaquettes de mangas ne s'affichaient plus

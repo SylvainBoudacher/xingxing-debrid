@@ -23,7 +23,7 @@ export function LibraryReorderablePoster({ entry, children }: LibraryReorderable
       <button
         onPointerDown={(e) => controls.start(e)}
         title="Glisser pour déplacer"
-        className="absolute left-1/2 top-1.5 z-20 flex h-6 w-9 -translate-x-1/2 cursor-grab touch-none items-center justify-center rounded-full bg-black/50 text-white opacity-0 shadow backdrop-blur-sm transition-opacity hover:bg-black/70 focus:opacity-100 active:cursor-grabbing group-hover/reorder:opacity-100"
+        className="absolute left-1/2 top-5 z-20 flex h-6 w-9 -translate-x-1/2 cursor-grab touch-none items-center justify-center rounded-full bg-black/50 text-white opacity-0 shadow backdrop-blur-sm transition-opacity hover:bg-black/70 focus:opacity-100 active:cursor-grabbing group-hover/reorder:opacity-100"
       >
         <GripHorizontal className="h-4 w-4" />
       </button>

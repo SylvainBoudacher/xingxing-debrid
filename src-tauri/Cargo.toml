@@ -1,6 +1,6 @@
 [package]
 name = "c411-debrid-app"
-version = "1.7.8"
+version = "1.8.0"
 description = "A Tauri App"
 authors = ["you"]
 edition = "2021"
@@ -36,7 +36,7 @@ tauri-plugin-process = "2"
 argon2 = "0.5"
 chacha20poly1305 = "0.10"
 base64 = "0.22"
-zip = { version = "4", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.52"

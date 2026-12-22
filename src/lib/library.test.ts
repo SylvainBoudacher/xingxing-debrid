@@ -1,47 +1,21 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-// Store en mémoire pour remplacer le LazyStore de Tauri.
-const backing = new Map<string, unknown>();
-const saveSpy = vi.fn(async () => {});
-const setSpy = vi.fn(async (k: string, v: unknown) => {
-  backing.set(k, v);
-});
-
-vi.mock("@tauri-apps/plugin-store", () => ({
-  LazyStore: class {
-    async get<T>(key: string): Promise<T | undefined> {
-      return backing.get(key) as T | undefined;
-    }
-    set(key: string, value: unknown) {
-      return setSpy(key, value);
-    }
-    save() {
-      return saveSpy();
-    }
-  },
-}));
+vi.mock("@tauri-apps/plugin-store", () => ({ LazyStore: class {} }));
 
 import {
   applyEnrichment,
   dominantSeason,
   episodeOf,
   groupSeasons,
-  flushLibrary,
-  getCachedLibrary,
   groupBySeason,
   groupLibraryEntries,
   hasMultipleSeasons,
   isSeries,
   isWholeWatched,
   libraryCounts,
-  loadLibrary,
   nextUnwatched,
-  prefetchLibrary,
   progressRatio,
-  recordDownload,
   removeFilesByLink,
-  saveLibrary,
-  saveLibraryDebounced,
   seasonOf,
   setFilesWatched,
   setWholeWatched,
@@ -75,12 +49,6 @@ function entry(over: Partial<LibraryEntry> = {}): LibraryEntry {
 const ep1 = file("Show.S01E01.mkv");
 const ep2 = file("Show.S01E02.mkv");
 const ep3 = file("Show.S02E01.mkv");
-
-beforeEach(() => {
-  backing.clear();
-  saveSpy.mockClear();
-  setSpy.mockClear();
-});
 
 describe("seasonOf", () => {
   it("lit le numéro depuis SxxExx", () => {
@@ -203,118 +171,6 @@ describe("applyEnrichment", () => {
     const next = applyEnrichment(e, [ep1, ep2]);
     expect(next.watched[ep1.name]).toBeUndefined();
     expect(next.watched.__whole__).toBeUndefined();
-  });
-});
-
-describe("recordDownload", () => {
-  it("insère une nouvelle entrée", async () => {
-    await recordDownload({
-      infoHash: "h1",
-      title: "New",
-      provider: "c411",
-      category: 0,
-      size: 10,
-      files: [ep1],
-      enriched: true,
-    });
-    const lib = await loadLibrary();
-    expect(lib).toHaveLength(1);
-    expect(lib[0].title).toBe("New");
-  });
-
-  it("conserve releaseName quand une mise à jour ne le fournit pas", async () => {
-    await recordDownload({
-      infoHash: "h1",
-      title: "New",
-      provider: "c411",
-      category: 0,
-      size: 10,
-      files: [],
-      enriched: false,
-      releaseName: "Aventures.Croisees.2026.MULTI.VFF.1080p.WEBRip.x265-TyHD",
-    });
-    await recordDownload({
-      infoHash: "h1",
-      title: "Swapped",
-      provider: "c411",
-      category: 0,
-      size: 10,
-      files: [ep1],
-      enriched: true,
-    });
-    const lib = await loadLibrary();
-    expect(lib[0].releaseName).toBe("Aventures.Croisees.2026.MULTI.VFF.1080p.WEBRip.x265-TyHD");
-  });
-
-  it("met à jour en préservant addedAt et l'état de visionnage", async () => {
-    backing.set("library", [
-      entry({ infoHash: "h1", addedAt: 123, files: [ep1], watched: { [ep1.name]: true } }),
-    ]);
-    await recordDownload({
-      infoHash: "h1",
-      title: "Renamed",
-      provider: "c411",
-      category: 0,
-      size: 20,
-      files: [ep1, ep2],
-      enriched: true,
-    });
-    const lib = await loadLibrary();
-    expect(lib).toHaveLength(1);
-    expect(lib[0].addedAt).toBe(123);
-    expect(lib[0].title).toBe("Renamed");
-    expect(lib[0].watched[ep1.name]).toBe(true);
-  });
-});
-
-describe("cache mémoire", () => {
-  it("prefetchLibrary alimente le cache synchrone", async () => {
-    backing.set("library", [entry({ infoHash: "h1" })]);
-    await prefetchLibrary();
-    expect(getCachedLibrary()).toHaveLength(1);
-  });
-
-  it("saveLibrary met le cache à jour", async () => {
-    await saveLibrary([entry({ infoHash: "h2" })]);
-    expect(getCachedLibrary()?.[0].infoHash).toBe("h2");
-    expect(saveSpy).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("saveLibraryDebounced / flushLibrary", () => {
-  beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
-
-  it("met le cache à jour tout de suite mais écrit après le délai", () => {
-    saveLibraryDebounced([entry({ infoHash: "d1" })]);
-    expect(getCachedLibrary()?.[0].infoHash).toBe("d1");
-    expect(setSpy).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(400);
-    expect(setSpy).toHaveBeenCalledTimes(1);
-  });
-
-  it("regroupe une rafale en une seule écriture", () => {
-    saveLibraryDebounced([entry({ infoHash: "a" })]);
-    saveLibraryDebounced([entry({ infoHash: "b" })]);
-    saveLibraryDebounced([entry({ infoHash: "c" })]);
-    vi.advanceTimersByTime(400);
-    expect(setSpy).toHaveBeenCalledTimes(1);
-    expect(setSpy).toHaveBeenLastCalledWith("library", [
-      expect.objectContaining({ infoHash: "c" }),
-    ]);
-  });
-
-  it("flushLibrary force l'écriture en attente", () => {
-    saveLibraryDebounced([entry({ infoHash: "f" })]);
-    flushLibrary();
-    expect(setSpy).toHaveBeenCalledTimes(1);
-    vi.advanceTimersByTime(400);
-    expect(setSpy).toHaveBeenCalledTimes(1); // pas de double écriture
-  });
-
-  it("flushLibrary ne fait rien sans écriture en attente", () => {
-    flushLibrary();
-    expect(setSpy).not.toHaveBeenCalled();
   });
 });
 

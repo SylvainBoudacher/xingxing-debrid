@@ -20,7 +20,12 @@ export interface LilyPad {
 const LAYOUT: { fx: number; fy: number; r: number; flower: boolean }[] = [
   { fx: 0.2, fy: 0.8, r: 40, flower: true },
   { fx: 0.66, fy: 0.3, r: 32, flower: false },
+  // en hiver seulement, voir activePads
+  { fx: 0.86, fy: 0.55, r: 46, flower: false },
+  { fx: 0.12, fy: 0.42, r: 34, flower: false },
+  { fx: 0.55, fy: 0.86, r: 28, flower: false },
 ];
+const SUMMER_PADS = 2;
 
 export function makeLilyPads(): LilyPad[] {
   return LAYOUT.map((l) => ({
@@ -34,6 +39,11 @@ export function makeLilyPads(): LilyPad[] {
     vr: 0,
     rot: Math.random() * Math.PI * 2,
   }));
+}
+
+// The two lily pads, or all five ice floes once winter has set in.
+export function activePads(pads: LilyPad[], winter: boolean): LilyPad[] {
+  return winter ? pads : pads.slice(0, SUMMER_PADS);
 }
 
 // Re-anchor pads when the pool resizes, keeping their relative spot and carrying

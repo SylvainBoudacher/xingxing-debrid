@@ -2,6 +2,9 @@ import { fetchWithTimeout, NetworkError, readJson } from "@/lib/networkError";
 
 const BASE = "https://api.themoviedb.org/3";
 export const ANIMATION_GENRE_ID = 16;
+
+// Mot-clé « christmas », posé à la main par la communauté TMDB.
+export const CHRISTMAS_KEYWORD_ID = 207317;
 // Plancher de votes du vivier de la roulette : ecarte les films fantomes sans
 // note fiable, sans reduire le vivier a une poignee de classiques.
 export const ROULETTE_VOTE_MIN = 200;
@@ -125,10 +128,12 @@ export const tmdbKeys = {
   roulette: (genreIds: number[], page: number) =>
     ["tmdb", "roulette", [...genreIds].sort((a, b) => a - b).join(","), page] as const,
   worst: (page: number) => ["tmdb", "roulette", "worst", page] as const,
+  christmas: (page: number) => ["tmdb", "discover", "christmas", page] as const,
   find: (imdbId: string) => ["tmdb", "find", imdbId.toLowerCase()] as const,
   tvDetail: (id: number) => ["tmdb", "tv", id] as const,
   tvSeason: (id: number, season: number) => ["tmdb", "tv", id, "season", season] as const,
   detail: (mt: TmdbMediaType, id: number) => ["tmdb", "detail", mt, id] as const,
+  logo: (mt: TmdbMediaType, id: number) => ["tmdb", "logo", mt, id] as const,
   recommendations: (mt: TmdbMediaType, id: number) => ["tmdb", "recommendations", mt, id] as const,
   personCredits: (personId: number) => ["tmdb", "person", personId, "credits"] as const,
 };
@@ -225,6 +230,15 @@ export function discoverWorst(page: number, apiKey: string) {
   );
 }
 
+// Films de Noël : même plancher de votes que la roulette, sans quoi le mot-clé
+// ramène des milliers de téléfilms inconnus.
+export function discoverChristmas(page: number, apiKey: string) {
+  return get<TmdbListResponse>(
+    `${BASE}/discover/movie?api_key=${apiKey}&language=fr-FR&include_adult=false` +
+      `&with_keywords=${CHRISTMAS_KEYWORD_ID}&sort_by=popularity.desc&vote_count.gte=${ROULETTE_VOTE_MIN}&page=${page}`,
+  );
+}
+
 export function findByImdb(imdbId: string, apiKey: string) {
   return get<TmdbFindResponse>(
     `${BASE}/find/${imdbId.toLowerCase()}?api_key=${apiKey}&external_source=imdb_id&language=fr-FR`,
@@ -237,6 +251,20 @@ export function detail(mt: TmdbMediaType, id: number, apiKey: string) {
   return get<TmdbDetail>(
     `${BASE}/${mt}/${id}?api_key=${apiKey}&language=fr-FR&append_to_response=credits`,
   );
+}
+
+// Logo du titre en PNG, français de préférence. Null si TMDB n'en a pas : null
+// plutôt qu'undefined, que TanStack Query refuse comme résultat.
+export async function titleLogo(
+  mt: TmdbMediaType,
+  id: number,
+  apiKey: string,
+): Promise<string | null> {
+  const { logos = [] } = await get<{
+    logos?: Array<{ file_path: string; iso_639_1: string | null }>;
+  }>(`${BASE}/${mt}/${id}/images?api_key=${apiKey}&include_image_language=fr,en,null`);
+  const usable = logos.filter((l) => l.file_path.endsWith(".png"));
+  return (usable.find((l) => l.iso_639_1 === "fr") ?? usable[0])?.file_path ?? null;
 }
 
 export function tvDetail(id: number, apiKey: string) {

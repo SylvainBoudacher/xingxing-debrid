@@ -1,6 +1,7 @@
 import type { Rarity } from "@/components/duckRandom";
 import { SPECIES } from "@/components/duckSpecies";
 import type { Effect, Variant } from "@/components/duckTypes";
+import { CHRISTMAS } from "./christmas";
 
 // Catalogue des canards de récompense: ils ne sortent jamais d'un tirage, ils
 // se réclament dans le Canardex. Chaque récompense vise une métrique de
@@ -42,10 +43,27 @@ export interface DuckReward {
   unit: string; // libellé du compteur de progression
   lockedHint: string;
   claimToast: string;
+  christmasOnly?: boolean; // réclamable pendant la saison de Noël seulement
+  inPool?: boolean; // se réclame dans la piscine, pas depuis le Canardex
   variant: () => Variant;
 }
 
 export const REWARDS: DuckReward[] = [
+  {
+    id: "canardex-santa",
+    group: "gift",
+    name: "Canard Père Noël",
+    scale: 1.35,
+    storeKey: "santa_claimed",
+    metric: "species",
+    threshold: 0,
+    unit: "cadeau",
+    lockedHint: "Un gros cadeau flotte au milieu de la piscine: clique dessus pour l'ouvrir.",
+    claimToast: "Le Canard Père Noël est arrivé, cadeaux compris !",
+    christmasOnly: true,
+    inPool: true,
+    variant: () => ({ body: "#FFD21E", beak: "#F5811F", acc: "santa", effect: "santa" }),
+  },
   {
     id: "canardex-chameleon",
     group: "colors",
@@ -172,10 +190,25 @@ export const REWARDS: DuckReward[] = [
 ];
 
 export const REWARDS_BY_ID = new Map(REWARDS.map((r) => [r.id, r]));
+export const SANTA_REWARD = REWARDS_BY_ID.get("canardex-santa")!;
 export const COLOR_REWARDS = REWARDS.filter((r) => r.group === "colors");
 export const COLLECTION_REWARDS = REWARDS.filter((r) => r.group === "collection");
 export const CASINO_REWARDS = REWARDS.filter((r) => r.group === "casino");
 export const GIFT_REWARDS = REWARDS.filter((r) => r.group === "gift");
+
+// Hors saison, le cadeau de Noël ne se réclame plus: seuls ceux qui l'ont déjà
+// pris continuent de voir sa carte.
+export function isRewardOffered(r: DuckReward, christmas: boolean = CHRISTMAS): boolean {
+  return !r.christmasOnly || christmas;
+}
+
+// Récompenses que le Canardex propose lui-même: ni déjà prises, ni hors saison,
+// ni cachées dans la piscine.
+export function isClaimableInDex(r: DuckReward, claimed: boolean, p: DexProgress): boolean {
+  if (claimed || r.inPool || !isRewardOffered(r)) return false;
+  const { done, total } = rewardProgress(r, p);
+  return done >= total;
+}
 
 // Progression affichée sur une carte, plafonnée au seuil: le compteur de
 // familles peut dépasser 5 sans que la carte affiche 8/5.

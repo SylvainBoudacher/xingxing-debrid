@@ -38,6 +38,7 @@ import { getRarity, randomVariant, randOf } from "./duckRandom";
 import { makeDuckSprite, SH, SW, type Effect } from "./duckSprite";
 import type { Variant } from "./duckTypes";
 import {
+  activePads,
   bumpLilyPad,
   drawLilyPad,
   layoutLilyPads,
@@ -69,12 +70,37 @@ import {
   drawPhoenixEmbers,
   drawPhoenixWings,
 } from "./duckRewardEffects";
+import { isChristmasDuck, randomChristmasDuck } from "./christmas/christmasDucks";
+import { drawChristmasBack, drawChristmasFront } from "./christmas/christmasEffects";
+import { drawSantaGifts, drawSantaHalo, drawSantaStars } from "./santaEffect";
+import {
+  drawBigGift,
+  GIFT_END_MS,
+  GIFT_REVEAL_MS,
+  giftBox,
+  giftPush,
+  overGift,
+} from "./winter/bigGift";
+import { drawFloe } from "./winter/floe";
+import { drawStallSnow } from "./winter/props";
+import {
+  drawWinterOver,
+  drawWinterProps,
+  drawWinterUnder,
+  winterActive,
+} from "./winter/winterPool";
 import { drawDex, overDex } from "./dexIcon";
 import { drawSlot, overSlot } from "./slotIcon";
 import { getSlotState, slotReadyNow } from "@/lib/slotMachine";
 import { dexStatusOf, loadPityState, syncDexWithCollection } from "@/lib/duckDex";
 import { rollPoolDuck } from "@/game/poolDuck";
-import { claimableRewards, refreshClaimableRewards } from "@/lib/duckRewardStatus";
+import { claimReward } from "@/lib/claimReward";
+import { SANTA_REWARD } from "@/lib/duckRewards";
+import {
+  claimableRewards,
+  refreshClaimableRewards,
+  santaGiftWaiting,
+} from "@/lib/duckRewardStatus";
 import {
   drawSuckGuide,
   drawSuckPulses,
@@ -183,6 +209,10 @@ const pool: Duck[] = [];
 const bounds = { w: 0, h: 0 };
 let spawnTimer: number | null = null;
 
+// Gros cadeau du Canard Père Noël : instant du clic, puis sortie du canard.
+let giftOpenedAt: number | null = null;
+let giftRevealed = false;
+
 // Passive props that live alongside the ducks at module scope so they persist
 // across remounts: lily pads (bumped around) and the tennis-ball cannon.
 const pads: LilyPad[] = makeLilyPads();
@@ -286,6 +316,7 @@ function enterPool(variant: Variant, scale: number, extra: Partial<Duck> = {}) {
 // The king is drawn much larger than an ordinary duck; everyone else keeps the
 // usual small size jitter.
 function scaleFor(v: Variant) {
+  if (isChristmasDuck(v)) return 1; // assez grands pour lire le costume
   return getRarity(v) === "mythic" ? 1.5 : 0.55 + Math.random() * 0.3;
 }
 
@@ -307,6 +338,12 @@ function spawnShinyDuck() {
 // Dev-only (Shift+F): fait entrer un des trois canards fleurs mythiques.
 function spawnFlowerDuck() {
   const v = randOf(FLOWER_VARIANTS)();
+  enterPool(v, scaleFor(v));
+}
+
+// Dev-only (Shift+N): fait entrer un canard de Noël.
+function spawnChristmasDuck() {
+  const v = randomChristmasDuck();
   enterPool(v, scaleFor(v));
 }
 
@@ -513,6 +550,44 @@ export function PixelPool({
       return !!t?.closest("button, a, input, textarea, select, [role='button'], [role='menuitem']");
     }
 
+    // Le cadeau s'ouvre pour de bon : ni à travers une fenêtre, ni à travers le
+    // contenu de la page Découverte.
+    function onGift(e: PointerEvent): boolean {
+      if (!santaGiftWaiting() || giftOpenedAt !== null) return false;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest(".fixed, [role='dialog']")) return false;
+      if (t?.closest("[data-pool-backdrop]") && !t.hasAttribute("data-pool-backdrop")) return false;
+      return overGift(e.clientX, e.clientY, w, h);
+    }
+
+    function openGift() {
+      giftOpenedAt = performance.now();
+      giftRevealed = false;
+      claimReward(SANTA_REWARD).catch(() => {
+        giftOpenedAt = null;
+        toast.error("Impossible d'ouvrir le cadeau. Réessaie dans un instant.");
+      });
+    }
+
+    function revealSanta() {
+      giftRevealed = true;
+      const { x, y, size } = giftBox(w, h);
+      const { id, name, scale } = SANTA_REWARD;
+      spawnSplash(x, y, 160);
+      toast.success(SANTA_REWARD.claimToast);
+      if (pool.some((d) => d.id === id)) return;
+      enterPool(SANTA_REWARD.variant(), scale, {
+        id,
+        name,
+        saved: true,
+        x,
+        y: y - size * 0.35,
+        vx: -14,
+        vy: -46,
+        entering: false,
+      });
+    }
+
     function setHint(label: string, e?: PointerEvent) {
       const el = hintRef.current;
       if (!el) return;
@@ -540,6 +615,7 @@ export function PixelPool({
       if (overDex(x, y, h)) return "Ouvrir le Canardex";
       if (overSlot(x, y, h)) return "Machine à sous";
       if (duckAt(x, y)) return "";
+      if (onGift(e)) return "Ouvrir le cadeau";
       if (overShop(x, y)) return "Collection de canards";
       return "";
     }
@@ -557,6 +633,7 @@ export function PixelPool({
       if (overDex(e.clientX, e.clientY, h)) return setCursor("pointer");
       if (overSlot(e.clientX, e.clientY, h)) return setCursor("pointer");
       if (duckAt(e.clientX, e.clientY)) return setCursor("grab");
+      if (onGift(e)) return setCursor("pointer");
       if (overShop(e.clientX, e.clientY)) return setCursor("pointer");
       setCursor("");
     }
@@ -671,6 +748,12 @@ export function PixelPool({
         // clicking the shop (without a duck) opens the collection panel
         if (overShop(e.clientX, e.clientY)) {
           emitShopOpen();
+          e.preventDefault();
+          return;
+        }
+        if (e.button === 0 && onGift(e)) {
+          openGift();
+          updateHoverCursor(e);
           e.preventDefault();
           return;
         }
@@ -813,6 +896,8 @@ export function PixelPool({
         spawnShinyDuck();
       if (import.meta.env.DEV && e.shiftKey && e.code === "KeyF" && activeRef.current && !typing(e))
         spawnFlowerDuck();
+      if (import.meta.env.DEV && e.shiftKey && e.code === "KeyN" && activeRef.current && !typing(e))
+        spawnChristmasDuck();
     }
 
     function onKeyUp(e: KeyboardEvent) {
@@ -978,6 +1063,8 @@ export function PixelPool({
       ctx.lineTo(dx + 10, dy - 1);
       ctx.closePath();
       ctx.fill();
+
+      if (winterActive()) drawStallSnow(ctx, s.x, s.y, s.w, dark);
 
       ctx.restore();
     }
@@ -1279,6 +1366,13 @@ export function PixelPool({
       if (d.effect === "godly")
         drawGodlyAura({ ctx, cx: d.x, cy: d.y + bob, dw, dh, t, phase: d.phase });
 
+      // Canard Père Noël : halo doré et convoi de cadeaux, derrière lui
+      if (d.effect === "santa") {
+        const frame = { ctx, cx: d.x, cy: d.y + bob, dw, dh, t, phase: d.phase };
+        drawSantaHalo(frame);
+        drawSantaGifts(frame, d, flip);
+      }
+
       // duck
       ctx.save();
       ctx.globalAlpha = d.effect === "ghost" ? 0.5 : 1;
@@ -1288,7 +1382,9 @@ export function PixelPool({
       ctx.imageSmoothingEnabled = true;
       const skin =
         d.effect === "chameleon" ? chameleonSkin(d.sprite, dw, dh, t, d.phase) : d.sprite;
+      drawChristmasBack(ctx, d.effect, dw, dh, t);
       ctx.drawImage(skin, -dw / 2, -dh / 2, dw, dh);
+      drawChristmasFront(ctx, d.effect, dw, dh, t, staticDark);
       ctx.restore();
 
       // royal sparkles: golden twinkles orbiting the king + a travelling glint
@@ -1327,6 +1423,9 @@ export function PixelPool({
         drawHatConfetti(frame);
         drawBirthdayFireworks(frame);
       }
+
+      if (d.effect === "santa")
+        drawSantaStars({ ctx, cx: d.x, cy: d.y + bob, dw, dh, t, phase: d.phase });
 
       if (d.effect === "daisy") drawDaisyFront(flower);
       else if (d.effect === "sunflower") drawSunflowerFront(flower);
@@ -1739,6 +1838,8 @@ export function PixelPool({
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       drawRipples(now, dark);
+      const winter = winterActive();
+      if (winter) drawWinterUnder(ctx, w, h, dpr, now, dark);
       const drainGeo = drain();
       const boatDrainDist =
         boat.x >= 0 ? Math.hypot(boat.x - drainGeo.x, boat.y - drainGeo.y) : Infinity;
@@ -1779,6 +1880,8 @@ export function PixelPool({
       drawParade(ctx, parade, now, !dragging && overParade(pointerX, pointerY, h), h, dark);
       drawDex(ctx, now, !dragging && overDex(pointerX, pointerY, h), h, dark, claimableRewards());
       drawSlot(ctx, now, !dragging && overSlot(pointerX, pointerY, h), h, dark, slotReadyNow());
+
+      if (winter) drawWinterProps(ctx, w, h, now, dark);
 
       // remove ducks whose exit animation (drain / reserve / cull) has finished
       for (let i = pool.length - 1; i >= 0; i--) {
@@ -2116,7 +2219,8 @@ export function PixelPool({
       }
 
       // lily pads: bumped by ducks and balls, then spring back to rest
-      for (const p of pads) {
+      const livePads = activePads(pads, winter);
+      for (const p of livePads) {
         for (const d of pool) {
           if (d === dragging || leaving(d) || d.inShop || d.entering) continue;
           const dr = DUCK_BASE * d.scale * 0.32;
@@ -2129,13 +2233,32 @@ export function PixelPool({
         for (const ball of balls) bumpLilyPad(p, ball.x, ball.y, ball.vx, ball.vy, ball.r);
         bumpLilyPad(p, boat.x, boat.y, bv.vx, bv.vy, BOAT_RADIUS);
       }
-      updateLilyPads(pads, dt);
+      updateLilyPads(livePads, dt);
+
+      // gros cadeau : il repousse les canards, puis libère le Père Noël
+      const giftAge = giftOpenedAt === null ? null : now - giftOpenedAt;
+      if (giftAge !== null && giftAge >= GIFT_REVEAL_MS && !giftRevealed) revealSanta();
+      if (giftAge !== null && giftAge >= GIFT_END_MS && !santaGiftWaiting()) giftOpenedAt = null;
+      const giftVisible = giftOpenedAt !== null || santaGiftWaiting();
+      if (giftVisible && giftAge === null) {
+        for (const d of pool) {
+          if (d === dragging || leaving(d) || d.inShop || d.parade) continue;
+          const push = giftPush(d.x, d.y, DUCK_BASE * d.scale * 0.32, w, h);
+          if (!push) continue;
+          d.x += push.nx * push.depth;
+          d.y += push.ny * push.depth;
+          d.vx += push.nx * 9;
+          d.vy += push.ny * 9;
+        }
+      }
 
       updateSplashes(dt);
       updateWakes(dt);
       pool.sort((a, c) => a.y - c.y);
       drawWakes(dark);
-      for (const p of pads) drawLilyPad(ctx, p, now, dark);
+      const drawPad = winter ? drawFloe : drawLilyPad;
+      for (const p of livePads) drawPad(ctx, p, now, dark);
+      if (giftVisible) drawBigGift(ctx, w, h, now, giftAge);
       // ducks and the boat share the same painter's order (sorted by y)
       let boatDrawn = boatWarp !== null; // warp animation draws on top instead
       for (const d of pool) {
@@ -2152,6 +2275,7 @@ export function PixelPool({
       drawSplashes(dark);
       drawSuckPulses(ctx, suckPulses, now);
       if (vacuum.loaded) drawSuckGuide(ctx, vacuum.headX, vacuum.headY, now);
+      if (winter) drawWinterOver(ctx, w, h, now, dt, dark);
 
       // name tag and rarity stars of the duck currently under the cursor (not while dragging)
       if (!dragging) {

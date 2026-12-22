@@ -1,12 +1,11 @@
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DisplayMenu } from "@/components/library/DisplayMenu";
+import { DisplayMenuChoice } from "@/components/library/DisplayMenuChoice";
+import { DisplayMenuSection } from "@/components/library/DisplayMenuSection";
+import { DisplayMenuSort } from "@/components/library/DisplayMenuSort";
 import { POSTER_SIZES } from "@/lib/libraryPosterSize";
 import type { LibraryPosterSize, LibrarySort } from "@/lib/libraryPrefs";
 import type { GenreOption, GroupMode } from "@/lib/librarySections";
-import { Check, SlidersHorizontal, X } from "lucide-react";
+import { Layers, ListFilter, Scaling, X } from "lucide-react";
 
 export const SORTS: { id: LibrarySort; label: string }[] = [
   { id: "manual", label: "Manuel" },
@@ -51,152 +50,81 @@ export function LibraryDisplayMenu({
   onToggleGenre,
   onClearGenres,
 }: LibraryDisplayMenuProps) {
-  // Mis en avant seulement quand un genre filtre la bibliothèque : le
-  // regroupement, lui, ne cache aucun titre.
-  const active = genreFilter.size > 0;
-
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          title="Tri, regroupement et genres"
-          className={`flex h-8 flex-none items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors ${
-            active
-              ? "bg-indigo-600 text-white"
-              : "bg-black/5 text-zinc-600 hover:bg-black/10 dark:bg-white/10 dark:text-zinc-300 dark:hover:bg-white/15"
-          }`}
-        >
-          <SlidersHorizontal className="h-3.5 w-3.5" />
-          Affichage
-          {genreFilter.size > 0 && (
-            <span className="rounded-full bg-white/25 px-1.5 text-[10px] leading-4">
-              {genreFilter.size}
-            </span>
+    // Bouton mis en avant seulement quand un genre filtre la bibliothèque : le
+    // regroupement, lui, ne cache aucun titre.
+    <DisplayMenu
+      hint="Tri, regroupement, taille et genres"
+      activeCount={genreFilter.size}
+      className="w-[34rem]"
+    >
+      <div className="grid grid-cols-[2fr_3fr] divide-x">
+        <DisplayMenuSort options={SORTS} value={sort} onChange={onSortChange} />
+
+        <div className="divide-y">
+          <DisplayMenuSection icon={Layers} label="Regrouper par">
+            <DisplayMenuChoice options={GROUP_MODES} value={grouping} onChange={onGroupingChange} />
+          </DisplayMenuSection>
+          {posterSize && (
+            <DisplayMenuSection icon={Scaling} label="Taille des jaquettes">
+              <DisplayMenuChoice
+                options={POSTER_SIZES}
+                value={posterSize}
+                onChange={onPosterSizeChange}
+              />
+            </DisplayMenuSection>
           )}
-        </button>
-      </DropdownMenuTrigger>
+        </div>
+      </div>
 
-      <DropdownMenuContent align="end" className="w-72 space-y-4 p-3">
-        <Section label="Trier par">
-          <div className="space-y-0.5">
-            {SORTS.map((s) => (
+      {genreOptions.length > 0 && (
+        <DisplayMenuSection
+          icon={ListFilter}
+          label="Filtrer par genre"
+          action={
+            genreFilter.size > 0 && (
               <button
-                key={s.id}
-                onClick={() => onSortChange(s.id)}
-                className={`flex w-full items-center justify-between rounded-md px-2 py-1.5 text-xs font-medium transition-colors ${
-                  sort === s.id
-                    ? "bg-indigo-500/10 text-indigo-600 dark:text-indigo-300"
-                    : "text-zinc-600 hover:bg-black/5 dark:text-zinc-300 dark:hover:bg-white/10"
-                }`}
+                onClick={onClearGenres}
+                className="flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
               >
-                {s.label}
-                {sort === s.id && <Check className="h-3.5 w-3.5" />}
+                <X className="h-3 w-3" />
+                Effacer
               </button>
-            ))}
-          </div>
-        </Section>
-
-        <Section label="Regrouper">
+            )
+          }
+        >
           <div className="flex flex-wrap gap-1.5">
-            {GROUP_MODES.map((m) => (
+            {genreOptions.map((o) => (
               <Chip
-                key={m.id}
-                label={m.label}
-                title={m.hint}
-                on={grouping === m.id}
-                onClick={() => onGroupingChange(m.id)}
+                key={o.name}
+                label={o.name}
+                count={o.count}
+                on={genreFilter.has(o.name)}
+                onClick={() => onToggleGenre(o.name)}
               />
             ))}
           </div>
-        </Section>
-
-        {posterSize && (
-          <Section label="Taille des jaquettes">
-            <div className="flex flex-wrap gap-1.5">
-              {POSTER_SIZES.map((p) => (
-                <Chip
-                  key={p.id}
-                  label={p.label}
-                  on={posterSize === p.id}
-                  onClick={() => onPosterSizeChange(p.id)}
-                />
-              ))}
-            </div>
-          </Section>
-        )}
-
-        {genreOptions.length > 0 && (
-          <Section
-            label="Genres"
-            action={
-              genreFilter.size > 0 && (
-                <button
-                  onClick={onClearGenres}
-                  className="flex items-center gap-1 text-[11px] font-medium text-zinc-500 transition-colors hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-white"
-                >
-                  <X className="h-3 w-3" />
-                  Effacer
-                </button>
-              )
-            }
-          >
-            <div className="flex max-h-44 flex-wrap gap-1.5 overflow-y-auto">
-              {genreOptions.map((o) => (
-                <Chip
-                  key={o.name}
-                  label={o.name}
-                  count={o.count}
-                  on={genreFilter.has(o.name)}
-                  onClick={() => onToggleGenre(o.name)}
-                />
-              ))}
-            </div>
-          </Section>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-function Section({
-  label,
-  action,
-  children,
-}: {
-  label: string;
-  action?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <div className="mb-1.5 flex items-center justify-between px-1">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-zinc-400 dark:text-zinc-500">
-          {label}
-        </span>
-        {action}
-      </div>
-      {children}
-    </div>
+        </DisplayMenuSection>
+      )}
+    </DisplayMenu>
   );
 }
 
 function Chip({
   label,
   count,
-  title,
   on,
   onClick,
 }: {
   label: string;
-  count?: number;
-  title?: string;
+  count: number;
   on: boolean;
   onClick: () => void;
 }) {
   return (
     <button
       onClick={onClick}
-      title={title}
+      aria-pressed={on}
       className={`flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-medium transition-colors ${
         on
           ? "bg-indigo-600 text-white"
@@ -204,9 +132,7 @@ function Chip({
       }`}
     >
       {label}
-      {count !== undefined && (
-        <span className={on ? "text-indigo-200" : "text-zinc-400 dark:text-zinc-500"}>{count}</span>
-      )}
+      <span className={on ? "text-indigo-200" : "text-zinc-400 dark:text-zinc-500"}>{count}</span>
     </button>
   );
 }

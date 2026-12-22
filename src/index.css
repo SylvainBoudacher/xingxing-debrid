@@ -270,7 +270,64 @@
 [data-page-header] {
   transition: backdrop-filter 0.3s ease-out;
 }
-[data-page-transition] [data-page-header] {
+[data-page-transition] [data-page-header],
+[data-tab-transition] [data-page-header] {
   backdrop-filter: none;
   transition: none;
+}
+
+/* Changement d'onglet de la bibliothèque (tabTransition.ts) : le fond se fond,
+   l'en-tête et la barre restent en place, la pastille et le contenu glissent.
+   Noms posés le temps de l'animation seulement : ils isolent leur élément et
+   priveraient la barre de son flou. */
+[data-tab-transition] [data-page-header] {
+  view-transition-name: tab-header;
+}
+[data-tab-transition] [data-tab-view="bar"] {
+  view-transition-name: tab-bar;
+}
+[data-tab-transition] [data-tab-view="pill"] {
+  view-transition-name: tab-pill;
+}
+[data-tab-transition] [data-tab-view="content"] {
+  view-transition-name: tab-content;
+}
+[data-tab-transition]::view-transition-group(*),
+[data-tab-transition]::view-transition-old(*),
+[data-tab-transition]::view-transition-new(*) {
+  animation-duration: 0.32s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* Les deux grilles n'ont pas la même hauteur : sans ceci, elles s'étireraient. */
+[data-tab-transition]::view-transition-group(tab-content) {
+  animation: none;
+}
+[data-tab-transition]::view-transition-old(tab-content),
+[data-tab-transition]::view-transition-new(tab-content) {
+  height: auto;
+  mix-blend-mode: normal;
+}
+[data-tab-transition]::view-transition-old(tab-content) {
+  animation-name: tab-content-out;
+}
+[data-tab-transition]::view-transition-new(tab-content) {
+  animation-name: tab-content-in;
+}
+[data-tab-transition="next"] {
+  --tab-shift: 40px;
+}
+[data-tab-transition="previous"] {
+  --tab-shift: -40px;
+}
+@keyframes tab-content-out {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--tab-shift) * -1));
+  }
+}
+@keyframes tab-content-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--tab-shift));
+  }
 }

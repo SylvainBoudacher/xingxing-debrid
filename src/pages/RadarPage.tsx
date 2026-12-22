@@ -34,6 +34,7 @@ import {
   type RadarFilters,
 } from "@/lib/radar/view";
 import type { TmdbItem } from "@/lib/tmdbItem";
+import { toggleLike } from "@/lib/likes";
 import { useLikes } from "@/lib/useLikes";
 import { useSendToDebrid } from "@/lib/useSendToDebrid";
 import { AnimatePresence } from "motion/react";
@@ -66,7 +67,7 @@ export function RadarPage({
   onOpenLibraryItem,
 }: RadarPageProps) {
   const radar = useRadar();
-  const { likedKeys, toggleLike } = useLikes();
+  const { likedKeys } = useLikes();
   const [keys, setKeys] = useState<{ c411: string; allDebrid: string; tmdb: string } | null>(null);
   const [library, setLibrary] = useState<LibraryEntry[]>(() => getCachedLibrary() ?? []);
   const [filters, setFilters] = useState(NO_FILTERS);

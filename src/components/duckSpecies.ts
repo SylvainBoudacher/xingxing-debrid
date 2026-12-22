@@ -6,6 +6,7 @@ import {
   randOf,
   type Rarity,
 } from "./duckRandom";
+import { CHRISTMAS_DUCKS, christmasDuckId } from "./christmas/christmasDucks";
 import { cactusVariant, margueriteVariant, tournesolVariant } from "./duckFlowers";
 import type { Variant } from "./duckTypes";
 
@@ -286,7 +287,12 @@ export const SPECIES: DuckSpecies[] = [
   ),
 ];
 
-export const SPECIES_BY_ID = new Map(SPECIES.map((s) => [s.id, s]));
+// Hors de SPECIES : ils ne comptent ni dans le total du Canardex, ni dans le pity.
+export const CHRISTMAS_SPECIES: DuckSpecies[] = CHRISTMAS_DUCKS.map((d) =>
+  sp(d.id, d.name, "rare", d.variant, 1),
+);
+
+export const SPECIES_BY_ID = new Map([...SPECIES, ...CHRISTMAS_SPECIES].map((s) => [s.id, s]));
 
 const ACC_SPECIES = new Set([
   "shades",
@@ -310,6 +316,8 @@ const ACC_SPECIES = new Set([
 ]);
 
 export function speciesOf(v: Variant): string {
+  const christmasId = christmasDuckId(v);
+  if (christmasId) return christmasId;
   if (v.effect === "royal") return "roi";
   if (v.effect === "daisy") return "marguerite";
   if (v.effect === "sunflower") return "tournesol";

@@ -1,16 +1,10 @@
 import { Layers } from "lucide-react";
-import { useEffect, useState } from "react";
 import { parseRelease } from "@/lib/parseRelease";
-import {
-  DEFAULT_VIEW_MODE_KEY,
-  VIEW_MODE_KEYS,
-  type ViewMode,
-  type ViewModePref,
-  type ViewPage,
-} from "@/lib/viewMode";
+import { setAppPref, VIEW_MODE_PREFS } from "@/lib/appPrefs";
+import { useAppPrefs } from "@/lib/useAppPrefs";
+import type { ViewModePref, ViewPage } from "@/lib/viewMode";
 import { SettingsPanel } from "../SettingsPanel";
 import { FieldTitle, PanelDivider, Segmented, ViewOptionCard } from "../controls";
-import { settingsStore as store } from "../store";
 import { ReleasesViewSection } from "./ReleasesViewSection";
 
 const EXAMPLE = "Apple.Cider.Vinegar.S01E01.MULTi.1080p.WEB.H265-CHiLL.mkv";
@@ -28,34 +22,7 @@ const PREF_OPTIONS: { value: ViewModePref; label: string }[] = [
 ];
 
 export function DisplayPanel() {
-  const [defaultMode, setDefaultMode] = useState<ViewMode>("simple");
-  const [overrides, setOverrides] = useState<Record<ViewPage, ViewModePref>>({
-    search: "default",
-    magnets: "default",
-    library: "default",
-  });
-  useEffect(() => {
-    store.get<ViewMode>(DEFAULT_VIEW_MODE_KEY).then((v) => {
-      if (v) setDefaultMode(v);
-    });
-    (Object.keys(VIEW_MODE_KEYS) as ViewPage[]).forEach((page) => {
-      store.get<ViewModePref>(VIEW_MODE_KEYS[page]).then((v) => {
-        if (v) setOverrides((o) => ({ ...o, [page]: v }));
-      });
-    });
-  }, []);
-
-  async function handleDefaultChange(mode: ViewMode) {
-    setDefaultMode(mode);
-    await store.set(DEFAULT_VIEW_MODE_KEY, mode);
-    await store.save();
-  }
-
-  async function handleOverrideChange(page: ViewPage, pref: ViewModePref) {
-    setOverrides((o) => ({ ...o, [page]: pref }));
-    await store.set(VIEW_MODE_KEYS[page], pref);
-    await store.save();
-  }
+  const prefs = useAppPrefs();
 
   const parsed = parseRelease(EXAMPLE);
 
@@ -73,8 +40,8 @@ export function DisplayPanel() {
       <div className="grid gap-3 sm:grid-cols-2">
         <ViewOptionCard
           label="Simplifiée"
-          selected={defaultMode === "simple"}
-          onClick={() => handleDefaultChange("simple")}
+          selected={prefs.defaultViewMode === "simple"}
+          onClick={() => setAppPref("defaultViewMode", "simple")}
         >
           <div className="flex items-center gap-1.5 mb-1">
             {parsed.quality && (
@@ -95,8 +62,8 @@ export function DisplayPanel() {
 
         <ViewOptionCard
           label="Détaillée"
-          selected={defaultMode === "detailed"}
-          onClick={() => handleDefaultChange("detailed")}
+          selected={prefs.defaultViewMode === "detailed"}
+          onClick={() => setAppPref("defaultViewMode", "detailed")}
         >
           <p className="text-sm font-semibold text-zinc-900 dark:text-white leading-snug break-all">
             {EXAMPLE}
@@ -119,9 +86,9 @@ export function DisplayPanel() {
           >
             <p className="text-sm font-medium text-zinc-900 dark:text-white">{label}</p>
             <Segmented
-              value={overrides[page]}
+              value={prefs[VIEW_MODE_PREFS[page]]}
               options={PREF_OPTIONS}
-              onChange={(v) => handleOverrideChange(page, v)}
+              onChange={(v) => setAppPref(VIEW_MODE_PREFS[page], v)}
             />
           </div>
         ))}

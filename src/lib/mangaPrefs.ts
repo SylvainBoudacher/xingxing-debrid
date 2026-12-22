@@ -14,6 +14,8 @@ export interface MangaPrefs {
   filter: MangaFilter;
   // Tomes sur la fiche d'une oeuvre.
   volumeLayout: MangaLayout;
+  // Grand visuel du haut réduit à une ligne.
+  heroCollapsed: boolean;
 }
 
 export const DEFAULT_MANGA_PREFS: MangaPrefs = {
@@ -22,6 +24,7 @@ export const DEFAULT_MANGA_PREFS: MangaPrefs = {
   sort: "recent",
   filter: "all",
   volumeLayout: "grid",
+  heroCollapsed: false,
 };
 
 const KEYS = {
@@ -30,6 +33,7 @@ const KEYS = {
   sort: "manga_sort",
   filter: "manga_filter",
   volumeLayout: "manga_volume_layout",
+  heroCollapsed: "manga_hero_collapsed",
 } as const;
 
 const store = new LazyStore("settings.json", { defaults: {}, autoSave: false });
@@ -42,12 +46,13 @@ export function getCachedMangaPrefs(): MangaPrefs | null {
 }
 
 export async function loadMangaPrefs(): Promise<MangaPrefs> {
-  const [layout, grouping, sort, filter, volumeLayout] = await Promise.all([
+  const [layout, grouping, sort, filter, volumeLayout, heroCollapsed] = await Promise.all([
     store.get<MangaLayout>(KEYS.layout),
     store.get<MangaGrouping>(KEYS.grouping),
     store.get<MangaSort>(KEYS.sort),
     store.get<MangaFilter>(KEYS.filter),
     store.get<MangaLayout>(KEYS.volumeLayout),
+    store.get<boolean>(KEYS.heroCollapsed),
   ]);
 
   cache = {
@@ -56,6 +61,7 @@ export async function loadMangaPrefs(): Promise<MangaPrefs> {
     sort: sort ?? DEFAULT_MANGA_PREFS.sort,
     filter: filter ?? DEFAULT_MANGA_PREFS.filter,
     volumeLayout: volumeLayout ?? DEFAULT_MANGA_PREFS.volumeLayout,
+    heroCollapsed: heroCollapsed ?? DEFAULT_MANGA_PREFS.heroCollapsed,
   };
   return cache;
 }

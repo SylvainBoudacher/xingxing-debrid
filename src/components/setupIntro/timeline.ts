@@ -108,6 +108,8 @@ export function playIntroSequence(root: HTMLElement, reduced: boolean): IntroSeq
 
     // Temps 1 : cherchez
     .set("[data-cursor]", { x: CURSOR_MARKS.start.x, y: CURSOR_MARKS.start.y })
+    // Sans ce set, anime applique des l'ajout le depart du premier clic (onde visible).
+    .set("[data-ripple]", { opacity: 0 }, 0)
     .add("[data-cursor]", { opacity: [0, 1], duration: 450 }, 0)
     .add(steps[0], stepIn, 250)
     .add(stepIcons[0], stepIconIn, 250)

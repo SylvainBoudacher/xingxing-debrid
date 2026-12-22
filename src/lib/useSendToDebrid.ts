@@ -13,7 +13,7 @@ interface UseSendToDebridOptions {
   /** Ouvre la fiche bibliothèque du titre ajouté (action "Voir" des toasts) */
   onOpenLibrary: (item: TmdbItem, infoHash: string) => void;
   /** Un téléchargement vient d'être enregistré dans la bibliothèque */
-  onLibraryChange: () => void;
+  onLibraryChange?: () => void;
 }
 
 // Envoi d'une release vers AllDebrid (téléchargement direct ou ajout à la
@@ -75,7 +75,7 @@ export function useSendToDebrid({
       } else {
         toast.success(`Envoyé vers AllDebrid : ${sent.name} (en cours de débridage)`);
       }
-      if (sent.recorded) onLibraryChange();
+      if (sent.recorded) onLibraryChange?.();
     } catch (err) {
       toastNetworkError(err, () => sendToDebrid(occ, item, addToLibrary));
     } finally {

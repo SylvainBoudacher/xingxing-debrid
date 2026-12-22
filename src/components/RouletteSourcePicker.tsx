@@ -1,6 +1,7 @@
 import { RouletteSourceButton, type SourceAccent } from "@/components/RouletteSourceButton";
+import { CHRISTMAS } from "@/lib/christmas";
 import { LETTERBOXD_POOL_SIZE, WORST_POOL_SIZE, type RouletteSource } from "@/lib/rouletteSource";
-import { Clapperboard, Skull, Trophy } from "lucide-react";
+import { Clapperboard, Skull, TreePine, Trophy } from "lucide-react";
 
 interface RouletteSourcePickerProps {
   source: RouletteSource;
@@ -21,7 +22,13 @@ const WORST: SourceAccent = {
   iconClass: "text-rose-500",
 };
 
-// Les trois viviers sont exclusifs. Les deux classements portent leur couleur
+const CHRISTMAS_ACCENT: SourceAccent = {
+  activeBg: "#b91c1c",
+  ringClass: "ring-red-400/60",
+  iconClass: "text-emerald-500",
+};
+
+// Les viviers sont exclusifs. Les selections toutes faites portent leur couleur
 // propre pour qu'on voie qu'ils ne sont pas le catalogue filtre.
 export function RouletteSourcePicker({ source, disabled, onSelect }: RouletteSourcePickerProps) {
   return (
@@ -57,6 +64,17 @@ export function RouletteSourcePicker({ source, disabled, onSelect }: RouletteSou
           onClick={() => onSelect("worst")}
           accent={WORST}
         />
+        {CHRISTMAS && (
+          <RouletteSourceButton
+            active={source === "christmas"}
+            disabled={disabled}
+            Icon={TreePine}
+            title="Films de Noël"
+            subtitle="La sélection des fêtes"
+            onClick={() => onSelect("christmas")}
+            accent={CHRISTMAS_ACCENT}
+          />
+        )}
       </div>
     </div>
   );

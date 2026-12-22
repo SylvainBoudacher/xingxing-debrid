@@ -31,6 +31,11 @@ export type Accessory =
   | "feather"
   | "laurel"
   | "coincoin"
+  | "santa"
+  | "reindeer"
+  | "snowman"
+  | "elf"
+  | "fir"
   | "daisy"
   | "sunflower"
   | "cactusflower";
@@ -71,6 +76,11 @@ export type Effect =
   | "phoenix"
   | "croupier"
   | "birthday"
+  | "santa"
+  | "reindeer"
+  | "snowman"
+  | "elf"
+  | "fir"
   | "daisy"
   | "sunflower"
   | "cactus";

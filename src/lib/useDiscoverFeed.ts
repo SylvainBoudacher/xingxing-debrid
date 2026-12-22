@@ -1,3 +1,4 @@
+import { CHRISTMAS } from "@/lib/christmas";
 import { NetworkError, networkErrorMessage } from "@/lib/networkError";
 import { queryClient } from "@/lib/queryClient";
 import {
@@ -9,6 +10,7 @@ import {
   feed as tmdbFeed,
   search as tmdbSearch,
   discoverAnimation as tmdbDiscoverAnimation,
+  discoverChristmas as tmdbDiscoverChristmas,
   searchMulti as tmdbSearchMulti,
   findByImdb as tmdbFindByImdb,
 } from "@/lib/services/tmdb";
@@ -25,17 +27,24 @@ export type DiscoverTab = BrowseType | "likes" | "recos" | "manga" | "roulette";
 // Sources proposées sous les onglets Films / Séries, dans l'ordre d'affichage.
 // "letterboxd" n'est pas une source TMDB : c'est le classement figé du bundle,
 // réservé à l'onglet Films (voir feedsFor).
-export type DiscoverFeed = TmdbFeed | typeof LETTERBOXD_FEED;
+// "christmas" est réservée aux films elle aussi, et à la saison de Noël.
+export const CHRISTMAS_FEED = "christmas";
+export type DiscoverFeed = TmdbFeed | typeof LETTERBOXD_FEED | typeof CHRISTMAS_FEED;
 export const FEED_LABELS: Record<DiscoverFeed, string> = {
   top_rated: "Mieux notés",
   trending: "Tendances",
   now_playing: "Sorties récentes",
   letterboxd: "Top Letterboxd",
+  christmas: "Noël",
 };
 export const FEEDS = Object.keys(FEED_LABELS) as DiscoverFeed[];
 
-export function feedsFor(type: DiscoverTab): DiscoverFeed[] {
-  return type === "movie" ? FEEDS : FEEDS.filter((f) => f !== LETTERBOXD_FEED);
+export function feedsFor(type: DiscoverTab, christmas: boolean = CHRISTMAS): DiscoverFeed[] {
+  return FEEDS.filter((f) => {
+    if (f === LETTERBOXD_FEED) return type === "movie";
+    if (f === CHRISTMAS_FEED) return type === "movie" && christmas;
+    return true;
+  });
 }
 
 // Filtres d'affinage de la recherche générale : "all" garde le multi
@@ -74,9 +83,9 @@ function mergeAnimation(movies: TmdbItem[], tvs: TmdbItem[], f: TmdbFeed): TmdbI
 // démarrage par useAppInit). Renvoie null si froid → l'appelant retombe sur un
 // fetch réseau. Évite le flash de spinner et le re-render asynchrone au switch.
 // Repli TMDB des sources non-TMDB : les onglets Séries / Animations n'exposent
-// pas "Top Letterboxd", et la recherche générale ignore la source courante.
+// ni "Top Letterboxd" ni "Noël", et la recherche générale ignore la source courante.
 function tmdbFeedOf(f: DiscoverFeed): TmdbFeed {
-  return f === LETTERBOXD_FEED ? "top_rated" : f;
+  return f === LETTERBOXD_FEED || f === CHRISTMAS_FEED ? "top_rated" : f;
 }
 
 function readTopFromCache(
@@ -99,7 +108,9 @@ function readTopFromCache(
       totalPages: Math.max(movies.total_pages, tvs.total_pages),
     };
   }
-  const cached = queryClient.getQueryData<TmdbListResponse>(tmdbKeys.feed(f, type, 1));
+  const cached = queryClient.getQueryData<TmdbListResponse>(
+    feed === CHRISTMAS_FEED ? tmdbKeys.christmas(1) : tmdbKeys.feed(f, type, 1),
+  );
   if (!cached) return null;
   return {
     items: cached.results.map((r) => mapTmdb(r, type)),
@@ -304,7 +315,9 @@ export function useDiscoverFeed(
         const list =
           m === "search"
             ? await cachedTmdb(tmdbKeys.search(mt, q, page), () => tmdbSearch(mt, q, page, key))
-            : await cachedTmdb(tmdbKeys.feed(f, mt, page), () => tmdbFeed(f, mt, page, key));
+            : feedArg === CHRISTMAS_FEED
+              ? await cachedTmdb(tmdbKeys.christmas(page), () => tmdbDiscoverChristmas(page, key))
+              : await cachedTmdb(tmdbKeys.feed(f, mt, page), () => tmdbFeed(f, mt, page, key));
         mapped = list.results.map((r) => mapTmdb(r, mt));
         totalPages = list.total_pages;
       }
@@ -371,7 +384,7 @@ export function useDiscoverFeed(
     // feed de découverte de la catégorie (la recherche, elle, reste générale).
     lastBrowseTypeRef.current = type;
     setQuery("");
-    // "Top Letterboxd" n'existe que pour les films : les autres onglets
+    // "Top Letterboxd" et "Noël" n'existent que pour les films : les autres onglets
     // repartent sur la source TMDB par défaut.
     const next = type === "movie" ? feed : tmdbFeedOf(feed);
     if (next !== feed) setFeed(next);

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { LazyStore } from "@tauri-apps/plugin-store";
 import {
   RefreshCw,
   Trash2,
@@ -15,7 +14,8 @@ import {
 import { parseRelease } from "@/lib/parseRelease";
 import { getApiKey } from "@/lib/apiKeys";
 import { flattenFiles, formatSize, formatSpeed } from "@/lib/debrid";
-import { type ViewMode, resolvePageViewMode } from "@/lib/viewMode";
+import { resolveViewMode } from "@/lib/appPrefs";
+import { useAppPrefs } from "@/lib/useAppPrefs";
 import { AppMenu, type Page } from "@/components/AppMenu";
 import { PageHeader } from "@/components/PageHeader";
 import { fetchWithTimeout, readJson, toastNetworkError } from "@/lib/networkError";
@@ -55,7 +55,6 @@ import { ProgressBar } from "@/components/magnets/ProgressBar";
 import { FilesModal } from "@/components/magnets/FilesModal";
 import { Pagination } from "@/components/magnets/Pagination";
 
-const store = new LazyStore("settings.json", { defaults: {}, autoSave: false });
 interface MagnetsPageProps {
   onBack: () => void;
   onNavigate: (page: Page) => void;
@@ -63,10 +62,6 @@ interface MagnetsPageProps {
   onShowPendingUpdate: () => void;
   /** Clé AllDebrid pré-lue par useAppInit */
   initialAllDebridKey?: string | null;
-  /** Préférences UI pré-lues par useAppInit */
-  initialViewMode?: ViewMode;
-  initialHideNfoFiles?: boolean;
-  initialSkipNfoDownload?: boolean;
 }
 
 export function MagnetsPage({
@@ -75,9 +70,6 @@ export function MagnetsPage({
   hasPendingUpdate,
   onShowPendingUpdate,
   initialAllDebridKey,
-  initialViewMode,
-  initialHideNfoFiles,
-  initialSkipNfoDownload,
 }: MagnetsPageProps) {
   const [magnets, setMagnets] = useState<MagnetEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -88,10 +80,8 @@ export function MagnetsPage({
   const [bulkDownloading, setBulkDownloading] = useState<{ done: number; total: number } | null>(
     null,
   );
-  const [simpleView, setSimpleView] = useState((initialViewMode ?? "simple") === "simple");
-  const [hideNfo, setHideNfo] = useState(initialHideNfoFiles ?? true);
-  const [skipNfoDownload, setSkipNfoDownload] = useState(initialSkipNfoDownload ?? true);
-  const [confirmBeforeDelete, setConfirmBeforeDelete] = useState(true);
+  const prefs = useAppPrefs();
+  const simpleView = resolveViewMode(prefs, "magnets") === "simple";
   const [filesModal, setFilesModal] = useState<{ id: number; name: string } | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -151,16 +141,6 @@ export function MagnetsPage({
         loadMagnets();
       });
     }
-    if (initialViewMode === undefined) {
-      resolvePageViewMode(store, "magnets").then((v) => setSimpleView(v === "simple"));
-    }
-    if (initialHideNfoFiles === undefined) {
-      store.get<boolean>("hide_nfo_files").then((v) => setHideNfo(v ?? true));
-    }
-    if (initialSkipNfoDownload === undefined) {
-      store.get<boolean>("skip_nfo_download").then((v) => setSkipNfoDownload(v ?? true));
-    }
-    store.get<boolean>("confirm_delete").then((v) => setConfirmBeforeDelete(v ?? true));
     // initialXxx props are intentional initial-value-only inputs — not reactive deps.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadMagnets]);
@@ -180,7 +160,7 @@ export function MagnetsPage({
   // Déclenche la suppression : passe par la modale de confirmation, ou supprime
   // directement si l'utilisateur a désactivé la confirmation dans les réglages.
   function requestDelete(ids: number[], label: string) {
-    if (confirmBeforeDelete) setConfirmDelete({ ids, label });
+    if (prefs.confirmDelete) setConfirmDelete({ ids, label });
     else handleDelete(ids);
   }
 
@@ -238,7 +218,7 @@ export function MagnetsPage({
       if (json.status !== "success") throw allDebridApiError(json);
       const files = (json.data?.magnets ?? [])
         .flatMap((m) => flattenFiles(m.files ?? []))
-        .filter((f) => !skipNfoDownload || !isNfoFile(f.name));
+        .filter((f) => !prefs.skipNfoDownload || !isNfoFile(f.name));
       if (files.length === 0) throw new Error("Aucun fichier trouvé");
       setBulkDownloading({ done: 0, total: files.length });
       beginBulkDownload(files.length);
@@ -635,8 +615,8 @@ export function MagnetsPage({
             magnetName={filesModal.name}
             apiKey={apiKey}
             simpleView={simpleView}
-            hideNfo={hideNfo}
-            skipNfoDownload={skipNfoDownload}
+            hideNfo={prefs.hideNfoFiles}
+            skipNfoDownload={prefs.skipNfoDownload}
             onClose={() => setFilesModal(null)}
           />
         )}
