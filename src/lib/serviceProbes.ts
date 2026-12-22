@@ -11,9 +11,9 @@ const STATUS_BASE = isBrowserPreview ? "/c411-status-proxy" : "https://status.c4
 
 // Seuls les monitors qui reflètent ce que voit l'utilisateur (pas les backups).
 const C411_MONITORS = [
-  { key: "nginx_nginx-is-healthy", label: "Serveur web" },
-  { key: "_host-is-alive", label: "Machine hôte" },
-  { key: "frontend_login-is-rendered", label: "Site web" },
+  { key: "infrastructure_point-d\u2019entrée", label: "Serveur web" },
+  { key: "infrastructure_serveur", label: "Machine hôte" },
+  { key: "_accès-au-site", label: "Site web" },
 ];
 const HISTORY_SIZE = 40;
 
@@ -71,7 +71,7 @@ export async function probeStatusPage(): Promise<{
     C411_MONITORS.map(async ({ key, label }): Promise<StatusMonitor | null> => {
       try {
         const res = await httpFetch(
-          `${STATUS_BASE}/api/v1/endpoints/${key}/statuses?pageSize=${HISTORY_SIZE}`,
+          `${STATUS_BASE}/api/v1/endpoints/${encodeURIComponent(key)}/statuses?pageSize=${HISTORY_SIZE}`,
           { signal: AbortSignal.timeout(PROBE_TIMEOUT_MS) },
         );
         if (!res.ok) return null;
